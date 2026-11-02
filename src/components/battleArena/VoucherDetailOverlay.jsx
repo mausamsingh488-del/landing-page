@@ -1,13 +1,14 @@
-import React from "react";
-import { motion } from "framer-motion";
+import React, { useState, useRef, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronDown } from "lucide-react";
+import axiosClient from "../../utils/axiosClient"; // Aapke project ka configured axios client
 
 /* --- DROPDOWN COMPONENT (Internal to Overlay/Shop) --- */
 function VoucherDropdown({ selected, onChange, voucherTypes, styles }) {
-  const [isOpen, setIsOpen] = React.useState(false);
-  const dropRef = React.useRef(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const dropRef = useRef(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const clickOut = (e) => { if (dropRef.current && !dropRef.current.contains(e.target)) setIsOpen(false); };
     window.addEventListener("mousedown", clickOut);
     return () => window.removeEventListener("mousedown", clickOut);
@@ -44,7 +45,38 @@ function VoucherDropdown({ selected, onChange, voucherTypes, styles }) {
 }
 
 export default function VoucherDetailOverlay({ pack, selectedType, onTypeChange, onClose, voucherTypes, styles }) {
-  const totalAmount = pack.amount * selectedType.price;
+  const [loading, setLoading] = useState(false);
+
+  // Fallback calculation agar pack me quantity ya price structure different ho
+  const qty = pack.quantity || pack.amount || 1;
+  const unitPrice = pack.price?.amount || selectedType.price;
+  const totalAmount = qty * unitPrice;
+
+  // --- HANDLE PURCHASE API CALL ---
+  const handleConfirmPurchase = async () => {
+    if (!pack._id) {
+      alert("Invalid pack reference ID.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await axiosClient.post("/shop/purchase", {
+        itemId: pack._id,
+        quantity: 1,
+        selectedSubType: selectedType.name.toLowerCase() // Backend subType mapping ke liye
+      });
+
+      if (res.data && res.data.success) {
+        alert("Purchase Successful! Voucher added to your inventory.");
+        onClose();
+      }
+    } catch (err) {
+      alert("Purchase failed: " + (err.response?.data?.message || err.message));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <motion.div 
@@ -85,19 +117,31 @@ export default function VoucherDetailOverlay({ pack, selectedType, onTypeChange,
              />
 
              <div style={styles.detailMath}>
-                <span style={styles.detailAmountText}>{pack.amount} Vouchers</span>
+                <span style={styles.detailAmountText}>{qty} Vouchers</span>
                 <span style={{color: '#777'}}>at</span>
-                <span style={{color: selectedType.color, fontWeight: 'bold'}}>₹{selectedType.price} each</span>
+                <span style={{color: selectedType.color, fontWeight: 'bold'}}>
+                  {pack.price?.currency === "INR" ? "₹" : "$"}{unitPrice} each
+                </span>
              </div>
 
              <div style={styles.detailTotalBlock}>
                 <span style={styles.detailTotalLabel}>TOTAL PRICE</span>
-                <span style={styles.detailTotalVal}>₹{totalAmount}</span>
+                <span style={styles.detailTotalVal}>
+                  {pack.price?.currency === "INR" ? "₹" : "$"}{totalAmount}
+                </span>
              </div>
           </div>
 
-          <button style={styles.detailBuyBtn} onClick={() => alert("Confirmed!")}>
-            CONFIRM PURCHASE
+          <button 
+            style={{
+              ...styles.detailBuyBtn,
+              opacity: loading ? 0.7 : 1,
+              cursor: loading ? "not-allowed" : "pointer"
+            }} 
+            onClick={handleConfirmPurchase}
+            disabled={loading}
+          >
+            {loading ? "PROCESSING..." : "CONFIRM PURCHASE"}
           </button>
         </div>
       </motion.div>

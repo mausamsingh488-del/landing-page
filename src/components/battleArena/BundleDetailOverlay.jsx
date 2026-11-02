@@ -1,13 +1,14 @@
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronDown } from "lucide-react";
+import axiosClient from "../../utils/axiosClient";
 
 /* --- DROPDOWN COMPONENT (Identical to VoucherDetail) --- */
 function VoucherDropdown({ selected, onChange, voucherTypes, styles }) {
-  const [isOpen, setIsOpen] = React.useState(false);
-  const dropRef = React.useRef(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const dropRef = useRef(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const clickOut = (e) => { if (dropRef.current && !dropRef.current.contains(e.target)) setIsOpen(false); };
     window.addEventListener("mousedown", clickOut);
     return () => window.removeEventListener("mousedown", clickOut);
@@ -15,9 +16,6 @@ function VoucherDropdown({ selected, onChange, voucherTypes, styles }) {
 
   return (
     <div ref={dropRef} style={{ position: "relative", width: "100%" }}>
-      {/* Using your exact 'styles.dropdown' from VoucherDetail. 
-          The background remains dark, only border/text colors change.
-      */}
       <div 
         onClick={() => setIsOpen(!isOpen)}
         style={{ 
@@ -40,9 +38,6 @@ function VoucherDropdown({ selected, onChange, voucherTypes, styles }) {
             initial={{ opacity: 0, y: -5 }} 
             animate={{ opacity: 1, y: 0 }} 
             exit={{ opacity: 0, y: -5 }}
-            /* The 'styles.menu' already has the dark background from VoucherDetail.
-               Position absolute ensures it overlaps the 'Pool Coins' text below.
-            */
             style={{ 
               ...styles.menu, 
               position: "absolute", 
@@ -68,7 +63,42 @@ function VoucherDropdown({ selected, onChange, voucherTypes, styles }) {
 }
 
 export default function BundleDetailOverlay({ bundle, selectedVoucher, onTypeChange, onClose, voucherTypes, styles }) {
-  const totalPrice = bundle.coinPrice + (bundle.vouchers * selectedVoucher.price);
+  const [loading, setLoading] = useState(false);
+
+  // Dynamic values supporting both MongoDB backend objects and static fallback properties
+  const contents = bundle.bundleContents || {};
+  const coinVal = contents.coins || bundle.coins || "Mega";
+  const voucherCount = contents.vouchers?.[selectedVoucher.name.toLowerCase()] || bundle.vouchers || 10;
+  
+  const coinCost = bundle.coinPrice || bundle.price?.amount || 99;
+  const unitVoucherPrice = selectedVoucher.price || 10;
+  const totalPrice = coinCost + (voucherCount * unitVoucherPrice);
+
+  // --- HANDLE PURCHASE API CALL ---
+  const handleConfirmPurchase = async () => {
+    if (!bundle._id) {
+      alert("Invalid bundle reference ID.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await axiosClient.post("/shop/purchase", {
+        itemId: bundle._id,
+        quantity: 1,
+        selectedVoucherType: selectedVoucher.name.toLowerCase()
+      });
+
+      if (res.data && res.data.success) {
+        alert("Bundle Secured! Items added to your inventory.");
+        onClose();
+      }
+    } catch (err) {
+      alert("Purchase failed: " + (err.response?.data?.message || err.message));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <motion.div 
@@ -79,8 +109,7 @@ export default function BundleDetailOverlay({ bundle, selectedVoucher, onTypeCha
         initial={{ scale: 0.8, y: 20 }} animate={{ scale: 1, y: 0 }}
         style={styles.detailModal}
       >
-        {/* Glow color matches the selection */}
-        <div style={{ ...styles.radialGlow, background: `radial-gradient(circle, ₹{selectedVoucher.color}22 0%, rgba(0,0,0,0) 70%)` }} />
+        <div style={{ ...styles.radialGlow, background: `radial-gradient(circle, ${selectedVoucher.color}22 0%, rgba(0,0,0,0) 70%)` }} />
         
         <button style={styles.closeCircle} onClick={onClose}>
           <X size={16} color="white" strokeWidth={4} />
@@ -106,27 +135,35 @@ export default function BundleDetailOverlay({ bundle, selectedVoucher, onTypeCha
                 styles={styles} 
              />
 
-             {/* MATH SECTION: This will be overlapped when dropdown is open */}
              <div style={{ ...styles.detailMath, width: '100%', marginTop: '15px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                   <span style={{ color: '#aaa' }}>Pool Coins</span>
-                   <span style={{ color: '#ffe066', fontWeight: '900' }}>{bundle.coins} 🪙</span>
+                    <span style={{ color: '#aaa' }}>Pool Coins</span>
+                    <span style={{ color: '#ffe066', fontWeight: '900' }}>{coinVal} 🪙</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                   <span style={{ color: '#aaa' }}>{selectedVoucher.name} Vouchers</span>
-                   <span style={{ color: selectedVoucher.color, fontWeight: '900' }}>x{bundle.vouchers} 🎟️</span>
+                    <span style={{ color: '#aaa' }}>{selectedVoucher.name} Vouchers</span>
+                    <span style={{ color: selectedVoucher.color, fontWeight: '900' }}>x{voucherCount} 🎟️</span>
                 </div>
              </div>
 
-             {/* TOTAL SECTION */}
              <div style={styles.detailTotalBlock}>
                 <span style={styles.detailTotalLabel}>TOTAL BUNDLE COST</span>
-                <span style={styles.detailTotalVal}>₹{totalPrice}</span>
+                <span style={styles.detailTotalVal}>
+                  {bundle.price?.currency === "INR" || !bundle.price ? "₹" : "$"}{totalPrice}
+                </span>
              </div>
           </div>
 
-          <button style={styles.detailBuyBtn} onClick={() => alert("Bundle Secured!")}>
-            CONFIRM PURCHASE
+          <button 
+            style={{
+              ...styles.detailBuyBtn,
+              opacity: loading ? 0.7 : 1,
+              cursor: loading ? "not-allowed" : "pointer"
+            }} 
+            onClick={handleConfirmPurchase}
+            disabled={loading}
+          >
+            {loading ? "PROCESSING..." : "CONFIRM PURCHASE"}
           </button>
         </div>
       </motion.div>

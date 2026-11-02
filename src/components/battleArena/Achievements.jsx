@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import React, { useState, useEffect } from 'react';
 import { motion } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
 import axiosClient from "../../utils/axiosClient";
 import { useGame } from "../../context/GameContext";
 import useGameStore from "../../zustandstore/useGameStore";
+import AchievementShareCard from "./AchievementShareCard"; // 👈 1. Import Share Card Component
 
 export default function AchievementsOverlay() {
   const { closeOverlay } = useGame();
@@ -14,6 +15,9 @@ export default function AchievementsOverlay() {
 
   const [achievements, setAchievements] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // 📸 State for Sharing Modal
+  const [selectedShareData, setSelectedShareData] = useState(null); // { achievement, milestone }
 
   /* ---------------- FETCH ---------------- */
   useEffect(() => {
@@ -32,15 +36,17 @@ export default function AchievementsOverlay() {
   }, []);
 
   /* ---------------- CLAIM ---------------- */
-  const handleClaim = async (achievementId, target) => {
+  const handleClaim = async (achievementId, tier) => {
     try {
       const res = await axiosClient.post(
         "/achievement/claimachievements",
-        { achievementId, target }
+        { achievementId, tier }
       );
 
-      // ✅ Update Zustand (coins etc.)
-      updateAfterClaim(res.data);
+      // ✅ Update Zustand (coins, vouchers, powerUps etc.)
+      if (updateAfterClaim) {
+        updateAfterClaim(res.data);
+      }
 
       // ✅ Update UI locally
       setAchievements((prev) =>
@@ -50,28 +56,25 @@ export default function AchievementsOverlay() {
           return {
             ...a,
             milestones: a.milestones.map((m) =>
-              m.target === target ? { ...m, claimed: true } : m
+              m.tier === tier ? { ...m, claimed: true } : m
             ),
           };
         })
       );
     } catch (err) {
       console.error("Claim failed", err);
+      alert(err.response?.data?.error || "Failed to claim reward");
     }
   };
 
   /* ---------------- HELPERS ---------------- */
-  const getFireCount = (target) => {
-    if (target >= 10000) return 5;
-    if (target >= 1000) return 4;
-    if (target >= 100) return 3;
-    if (target >= 10) return 2;
-    return 1;
+  const getFireCount = (tier) => {
+    return tier || 1;
   };
 
   /* ---------------- LOADING ---------------- */
   if (loading) {
-    return <div style={{ color: "white", padding: 20 }}>Loading...</div>;
+    return <div style={{ color: "white", padding: 20, textAlign: "center" }}>Loading achievements...</div>;
   }
 
   return (
@@ -85,7 +88,7 @@ export default function AchievementsOverlay() {
       {/* HEADER */}
       <div style={styles.header}>
         <button style={styles.backBtn} onClick={() => closeOverlay(null)}>
-          <ArrowLeft size={20} color="#fff" />
+          <ArrowLeft size={22} color="#fff" />
         </button>
 
         <h3 style={styles.headerTitle}>Achievements</h3>
@@ -105,77 +108,89 @@ export default function AchievementsOverlay() {
           a.milestones.map((m) => {
             const unlocked = m.unlocked;
             const isClaimed = m.claimed;
-            const fireCount = getFireCount(m.target);
+            const fireCount = getFireCount(m.tier);
+
+            // ✅ Ensure userValue does not exceed the target visually/textually
+            const displayValue = Math.min(a.userValue || 0, m.target);
 
             return (
               <div
-                key={`${a._id}_${m.target}`}
+                key={`${a._id}_tier_${m.tier}`}
                 style={{
                   ...styles.card,
                   opacity: unlocked ? 1 : 0.4,
+                  cursor: unlocked ? "pointer" : "default",
+                }}
+                // 👈 2. Card click par Share Modal open karne ke liye (Optional: sirf unlocked par trigger hoga)
+                onClick={() => {
+                  if (unlocked) {
+                    setSelectedShareData({ achievement: a, milestone: m });
+                  }
                 }}
               >
                 <div style={styles.left}>
-                  <div style={styles.icon}>{a.icon || "🎱"}</div>
+                  {/* Achievement Image or Icon Fallback */}
+                  {a.image ? (
+                    <img src={a.image} alt={a.title} style={styles.iconImg} />
+                  ) : (
+                    <div style={styles.icon}>🏆</div>
+                  )}
 
-                  <div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px", flex: 1 }}>
                     <div style={styles.title}>
-                      {a.title} ({m.target})
+                      {a.title}
                     </div>
-                    <div style={styles.desc}>{a.description}</div>
 
-                    {/* 🔥 FIRE */}
-                    <div style={styles.fireRow}>
-                      {Array.from({ length: fireCount }).map((_, i) => (
-                        <span key={i} style={{ opacity: unlocked ? 1 : 0.3 }}>
-                          🔥
+                    {/* 📊 DESCRIPTION, PROGRESS BAR & VALUE */}
+                    <div style={styles.detailsRow}>
+                      <div style={styles.desc}>{a.description}</div>
+                      
+                      <div style={styles.progressWrapper}>
+                        <div style={styles.progressBar}>
+                          <div
+                            style={{
+                              ...styles.progressFill,
+                              width: `${(displayValue / m.target) * 100}%`,
+                            }}
+                          />
+                        </div>
+                        <span style={styles.progressText}>
+                          {displayValue} / {m.target}
                         </span>
-                      ))}
-                    </div>
-
-                    {/* 📊 PROGRESS */}
-                    <div style={styles.progressBar}>
-                      <div
-                        style={{
-                          ...styles.progressFill,
-                          width: `${Math.min(
-                            (a.userValue / m.target) * 100,
-                            100
-                          )}%`,
-                        }}
-                      />
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* RIGHT */}
+                {/* RIGHT - FIRES & REWARD PRIZE */}
                 <div style={styles.right}>
-                  <span
-                    style={{
-                      ...styles.star,
-                      color: unlocked ? "#facc15" : "#555",
-                    }}
-                  >
-                    ★
-                  </span>
+                  {/* 🔥 FIRE (Matches Tier Value exactly) */}
+                  <div style={styles.fireRow}>
+                    {Array.from({ length: fireCount }).map((_, i) => (
+                      <span key={i} style={{ opacity: unlocked ? 1 : 0.3, marginRight: "2px" }}>
+                        🔥
+                      </span>
+                    ))}
+                  </div>
 
                   <div
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation(); // 👈 Prevents parent card click event (Share modal) from firing when clicking the reward claim button
                       if (unlocked && !isClaimed)
-                        handleClaim(a._id, m.target);
+                        handleClaim(a._id, m.tier);
                     }}
                     style={{
                       ...styles.rewardBox,
                       background: !unlocked
                         ? "#2a2a2a"
                         : isClaimed
-                        ? "#1f2937"
+                        ? "#22c55e"
                         : "#22c55e",
                       cursor:
                         unlocked && !isClaimed ? "pointer" : "default",
                     }}
                   >
-                    {isClaimed ? "Claimed" : `Claim ${m.reward}`}
+                    {isClaimed ? "Claimed" : `+${m.rewardValue} ${m.rewardType}`}
                   </div>
                 </div>
               </div>
@@ -186,8 +201,17 @@ export default function AchievementsOverlay() {
 
       {/* FOOTER COINS (LIVE FROM ZUSTAND) */}
       <div style={styles.footer}>
-        Coins: {coins.toLocaleString()} 🪙
+        Coins: {coins?.toLocaleString() || 0} 🪙
       </div>
+
+      {/* 🚀 3. Render Share Card Modal when `selectedShareData` is present */}
+      {selectedShareData && (
+        <AchievementShareCard
+          achievement={selectedShareData.achievement}
+          milestone={selectedShareData.milestone}
+          onClose={() => setSelectedShareData(null)}
+        />
+      )}
     </motion.div>
   );
 }
@@ -200,7 +224,7 @@ const styles = {
     background: "#242c3d",
     zIndex: 1000,
     borderRadius: 16,
-    padding: "0 20px 20px 20px",
+    padding: "0 24px 24px 24px",
     color: "#fff",
     display: "flex",
     flexDirection: "column",
@@ -212,18 +236,18 @@ const styles = {
     alignItems: "center",
     justifyContent: "space-between",
     background: "#1a1e25",
-    margin: "0 -20px 15px -20px",
-    padding: "10px 20px",
+    margin: "0 -24px 18px -24px",
+    padding: "14px 24px",
   },
 
   headerTitle: {
     margin: 0,
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "bold",
   },
 
   progress: {
-    fontSize: 12,
+    fontSize: 14,
     color: "#facc15",
     fontWeight: "bold",
   },
@@ -231,8 +255,8 @@ const styles = {
   backBtn: {
     background: "#d32f2f",
     border: "none",
-    borderRadius: 4,
-    padding: 4,
+    borderRadius: 6,
+    padding: 6,
     cursor: "pointer",
   },
 
@@ -240,7 +264,7 @@ const styles = {
     overflowY: "auto",
     display: "flex",
     flexDirection: "column",
-    gap: 10,
+    gap: 12,
   },
 
   card: {
@@ -248,48 +272,74 @@ const styles = {
     justifyContent: "space-between",
     alignItems: "center",
     background: "#1a1e25",
-    padding: 12,
-    borderRadius: 8,
+    padding: 16,
+    borderRadius: 10,
   },
 
   left: {
     display: "flex",
-    gap: 12,
+    gap: 14,
     alignItems: "center",
+    flex: 1,
+    marginRight: 20,
   },
 
   icon: {
-    width: 45,
-    height: 45,
-    borderRadius: 8,
+    width: 52,
+    height: 52,
+    borderRadius: 10,
     background: "#333",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    fontSize: 20,
+    fontSize: 24,
+    flexShrink: 0,
+  },
+
+  iconImg: {
+    width: 52,
+    height: 52,
+    borderRadius: 10,
+    objectFit: "cover",
+    background: "#333",
+    flexShrink: 0,
   },
 
   title: {
     fontWeight: "bold",
-    fontSize: 14,
+    fontSize: 16,
+  },
+
+  detailsRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 16,
   },
 
   desc: {
-    fontSize: 11,
+    fontSize: 13,
     color: "#aaa",
   },
 
   fireRow: {
-    marginTop: 4,
-    fontSize: 14,
+    fontSize: 15,
+    display: "flex",
+    alignItems: "center",
+  },
+
+  progressWrapper: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
   },
 
   progressBar: {
-    height: 6,
+    height: 9,
     background: "#333",
-    borderRadius: 4,
-    marginTop: 6,
+    borderRadius: 5,
     overflow: "hidden",
+    width: "130px",
   },
 
   progressFill: {
@@ -297,30 +347,34 @@ const styles = {
     background: "#22c55e",
   },
 
+  progressText: {
+    fontSize: 12,
+    color: "#9ca3af",
+    fontWeight: "600",
+    whiteSpace: "nowrap",
+  },
+
   right: {
     display: "flex",
     alignItems: "center",
-    gap: 10,
-  },
-
-  star: {
-    fontSize: 22,
+    gap: 12,
   },
 
   rewardBox: {
-    padding: "6px 10px",
-    borderRadius: 6,
-    fontSize: 12,
+    padding: "10px 16px",
+    borderRadius: 8,
+    fontSize: 13,
     fontWeight: "bold",
     color: "#fff",
-    minWidth: 90,
+    minWidth: 105,
     textAlign: "center",
   },
 
   footer: {
-    marginTop: 10,
+    marginTop: 14,
     textAlign: "center",
     fontWeight: "bold",
     color: "#facc15",
+    fontSize: 15,
   },
-};
+}; 

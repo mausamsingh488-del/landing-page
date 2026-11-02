@@ -1,11 +1,10 @@
 import { NavLink, Link, useLocation, useNavigate } from 'react-router';
 import React, { useState, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux'; 
-import { Plus } from "lucide-react";
+import { Plus, Menu, X } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import Typewriter from "./Typewriter";
 import socket from "../../utils/socket";
-
-
 
 import { logoutUser } from '../../authSlice'; 
 import { motion, AnimatePresence } from 'framer-motion';
@@ -18,80 +17,97 @@ function Header(){
     const location = useLocation();
 
     const [isHovered, setIsHovered] = useState(false);
-
     const [appearanceOpen, setAppearanceOpen] = useState(false);
+    const [theme, setTheme] = useState(() => {
+        return localStorage.getItem("login-theme") || "light";
+    });
 
-const [appearance, setAppearance] = useState(() => {
-    return localStorage.getItem("appearance") || "Default";
-});
+    const isDarkTheme = theme === "dark";
+
+    const [appearance, setAppearance] = useState(() => {
+        return localStorage.getItem("appearance") || "Default";
+    });
+
+    // Grab the session code from URL if present
+    const sessionCode = location.pathname.startsWith("/game") 
+        ? new URLSearchParams(location.search).get("code") 
+        : null;
+
+    // Flag for UI styling
+    const isGamingMode = !!sessionCode;
 
     const getGradient = () => {
-  if (isGamingMode) {
-    // Gaming Mode: Swap based on hover
-    return isHovered 
-      ? 'linear-gradient(90deg, #e0f7fa 0%, #ffffff 50%, #fce4ec 100%)' 
-      : 'linear-gradient(90deg, #fce4ec 0%, #ffffff 50%, #e0f7fa 100%)';
-  } else {
-    // Normal Mode: Swap based on hover
-    return isHovered 
-      ? 'linear-gradient(90deg, #fce4ec 0%, #ffffff 50%, #e0f7fa 100%)' 
-      : 'linear-gradient(90deg, #e0f7fa 0%, #ffffff 50%, #fce4ec 100%)';
-  }
-};
-
-// Grab the session code from URL if present
-const sessionCode = location.pathname.startsWith("/game") 
-    ? new URLSearchParams(location.search).get("code") 
-    : null;
-
-// Flag for UI styling
-const isGamingMode = !!sessionCode;
+        if (isGamingMode) {
+            return isHovered 
+                ? 'linear-gradient(90deg, #e0f7fa 0%, #ffffff 50%, #fce4ec 100%)' 
+                : 'linear-gradient(90deg, #fce4ec 0%, #ffffff 50%, #e0f7fa 100%)';
+        } else {
+            return isHovered 
+                ? 'linear-gradient(90deg, #fce4ec 0%, #ffffff 50%, #e0f7fa 100%)' 
+                : 'linear-gradient(90deg, #fce4ec 0%, #ffffff 50%, #e0f7fa 100%)';
+        }
+    };
     
     const { isAuthenticated, user, loading } = useSelector((state) => state.auth);
-const isAdmin = user?.role === 'admin';
+    const isAdminOrSuperAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+    const isSuperAdmin = user?.role === 'super_admin';
+
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
     const dropdownRef = useRef(null);
 
     const isAuthPage = location.pathname.startsWith('/accounts'); 
 
-    const statBoxStyle = {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    padding: "4px 10px",
-    backgroundColor: "#1a1a1a",
-    color: "#fff",
-    borderRadius: "8px",
-  };
+    useEffect(() => {
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        localStorage.setItem("login-theme", theme);
+    }, [theme]);
 
-  const gameStatBox = {
-    display: "flex",
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.6)",
-    borderRadius: "6px",
-    fontSize: "13px",
-    height: "28px",
-    boxShadow: "inset 0 2px 4px rgba(0,0,0,0.5)",
-    overflow: "hidden"
-};
-
-  const plusIconStyle = {
-    color: "#22c55e", // green-400
-    width: "16px",
-    height: "16px",
-  };
-
-   const [showCard, setShowCard] = useState(false);
-  
-  useEffect(() => {
-    const start = setTimeout(() => setShowCard(true), 4000); // start after 4s
-    const stop = setTimeout(() => setShowCard(false), 20000); // hide after 20s total
-  
-    return () => {
-      clearTimeout(start);
-      clearTimeout(stop);
+    const toggleTheme = () => {
+        setTheme((currentTheme) =>
+            currentTheme === "dark" ? "light" : "dark"
+        );
     };
-  }, []);
+
+    const statBoxStyle = {
+        display: "flex",
+        alignItems: "center",
+        gap: "6px",
+        padding: "4px 10px",
+        backgroundColor: "#1a1a1a",
+        color: "#fff",
+        borderRadius: "8px",
+    };
+
+    const gameStatBox = {
+        display: "flex",
+        alignItems: "center",
+        backgroundColor: "rgba(0,0,0,0.6)",
+        borderRadius: "6px",
+        fontSize: "13px",
+        height: "28px",
+        boxShadow: "inset 0 2px 4px rgba(0,0,0,0.5)",
+        overflow: "hidden"
+    };
+
+    const plusIconStyle = {
+        color: "#22c55e",
+        width: "16px",
+        height: "16px",
+    };
+
+    const [showCard, setShowCard] = useState(false);
+  
+    useEffect(() => {
+        const start = setTimeout(() => setShowCard(true), 4000);
+        const stop = setTimeout(() => setShowCard(false), 20000);
+      
+        return () => {
+            clearTimeout(start);
+            clearTimeout(stop);
+        };
+    }, []);
 
     useEffect(() => {
         function handleClickOutside(event) {
@@ -103,47 +119,53 @@ const isAdmin = user?.role === 'admin';
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
-    const handleLogout = () => {
-        dispatch(logoutUser());
-        setIsMenuOpen(false);
+   const handleLogout = async () => {
+      try {
+          // 1. Backend API call ka wait karein
+          await dispatch(logoutUser()).unwrap();
+          
+          setIsMenuOpen(false);
 
-         // Disconnect socket when user logs out
-    if (socket.connected) {
-        socket.disconnect();
-    }
-    };
+          if (socket && socket.connected) {
+              socket.disconnect();
+          }
 
-const navText =
-  "inline-block transform transition-transform duration-300 ease-out " +
-  "group-hover:scale-110 group-active:scale-95";
+          // 2. Cross-tab logout trigger karein
+          localStorage.setItem("logout-event", Date.now().toString());
 
-const navLinkStyles = ({ isActive }) =>
-  [
-    "group relative h-full flex items-center px-1 cursor-pointer transition-all",
+      } catch (error) {
+          console.error("Logout failed", error);
+      }
+  };
 
-    // underline animation
-    "after:absolute after:left-0 after:-bottom-1 after:h-[2px] after:w-0",
-    "after:bg-blue-500 after:transition-all after:duration-300",
-    "hover:after:w-full",
+    const navText =
+        "inline-block transform transition-transform duration-300 ease-out " +
+        "group-hover:scale-110 group-active:scale-95";
 
-    // active / inactive styles
-    isActive
-      ? "text-black font-medium after:w-full after:bg-black"
-      : "text-gray-700 font-medium hover:text-black"
-  ].join(" ");
-
+    const navLinkStyles = ({ isActive }) =>
+        [
+            "group relative h-full flex items-center px-1 cursor-pointer transition-all",
+            "after:absolute after:left-0 after:-bottom-1 after:h-[2px] after:w-0",
+            "after:bg-blue-500 after:transition-all after:duration-300",
+            "hover:after:w-full",
+            isActive
+                ? `${isDarkTheme ? "text-white after:bg-white" : "text-black after:bg-black"} font-medium after:w-full`
+                : `${isDarkTheme ? "text-white hover:text-slate-200" : "text-gray-700 hover:text-black"} font-medium`
+        ].join(" ");
 
     return (
         <header
-    className="border-b select-none border-gray-200 py-1 sticky top-0 transition-all duration-500 ease-in-out"
-    style={{
-      zIndex: 9999,
-      background: getGradient(),
-      border: '1px solid rgba(0,0,0,0.05)'
-    }}
-    onMouseEnter={() => setIsHovered(true)}
-    onMouseLeave={() => setIsHovered(false)}
-  >
+            className="border-b select-none border-gray-200 py-1 sticky top-0 transition-all duration-500 ease-in-out"
+            style={{
+                zIndex: 40,
+                background: isDarkTheme
+                    ? 'linear-gradient(90deg, #111827 0%, #1f2937 50%, #0f172a 100%)'
+                    : getGradient(),
+                border: '1px solid rgba(0,0,0,0.05)'
+            }}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+        >
             <style>
                 {`
                     @keyframes avatarPulse {
@@ -155,95 +177,73 @@ const navLinkStyles = ({ isActive }) =>
                 `}
             </style>
 
-            <nav className="container mx-auto px-4 flex items-center justify-between h-14">
+            <nav className="container mx-auto px-3 sm:px-4 flex items-center justify-between h-14">
                 <div className="flex items-center gap-6 h-full">
-                  
                     <NavLink to="/" className="flex items-center">
-                          <div
-  className="
-    group flex items-center gap-2 cursor-pointer
-    transition-transform duration-300 ease-out
-    hover:scale-105 active:scale-95
-  "
->
-  <img
-    src={CODEARENA_LOGO}
-    alt="7CodeArena"
-    className="h-13 w-13 transition-transform duration-300 ease-out hover:scale-125"
-  />
-</div>
+                        <div className="group flex items-center gap-2 cursor-pointer transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+                            <img
+                                src={CODEARENA_LOGO}
+                                alt="7CodeArena"
+                                className="h-13 w-13 transition-transform duration-300 ease-out hover:scale-125"
+                            />
+                        </div>
                     </NavLink>
                     
-                    <div className="hidden md:flex gap-4 text-sm h-14 items-center font-montserrat">
+                    <div className="hidden xl:flex gap-4 text-sm h-14 items-center font-montserrat">
+                        <NavLink to="/explore7" className={navLinkStyles}>
+                            <span className={navText}>Explore7</span>
+                        </NavLink>
 
-<NavLink to="/explore7" className={navLinkStyles}>
-  <span className={navText}>Explore7</span>
-</NavLink>
+                        <NavLink to="/game" className={navLinkStyles}>
+                            <span className={navText}>Battle/Arena</span>
+                        </NavLink>
 
-<NavLink to="/game" className={navLinkStyles}>
-  <span className={navText}> 
-                       Battle/Arena
-  </span>
-</NavLink>
+                        <NavLink to="/7problem" className={navLinkStyles}>
+                            <span className={navText}>7Problem</span>
+                        </NavLink>
 
-<NavLink to="/7problem" className={navLinkStyles}>
-  <span className={navText}>7Problem</span>
-</NavLink>
+                        <NavLink to="/7course" className={navLinkStyles}>
+                            <span className={navText}>7Course</span>
+                        </NavLink>
 
-<NavLink to="/7course" className={navLinkStyles}>
-  <span className={navText}>7Course</span>
-</NavLink>
-
-<NavLink to="/7jobs" className={navLinkStyles}>
-  <span className={navText}>7Job</span>
-</NavLink>
-
-{/*
-<NavLink to="/7resume" className={navLinkStyles}>
-  <span className={navText}>7Resume</span>
-</NavLink>
-
-<NavLink to="/certify" className={navLinkStyles}>
-  <span className={navText}>Certify</span>
-</NavLink>
-
-<NavLink to="/training" className={navLinkStyles}>
-  <span className={navText}>Training/Ground</span>
-</NavLink>
-*/}
-                        
-                       
+                        <NavLink to="/7jobs" className={navLinkStyles}>
+                            <span className={navText}>7Jobs</span>
+                        </NavLink>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4 text-sm h-full">
+                <div className="flex items-center gap-2 sm:gap-4 text-sm h-full">
+                    <button
+                        type="button"
+                        aria-label={isMobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+                        aria-expanded={isMobileNavOpen}
+                        onClick={() => setIsMobileNavOpen((open) => !open)}
+                        className={`
+                            xl:hidden inline-flex items-center justify-center
+                            w-11 h-11 rounded-lg transition
+                            ${isDarkTheme
+                                ? "text-gray-200 hover:bg-white/10 active:bg-white/15"
+                                : "text-gray-700 hover:bg-black/5 active:bg-black/10"}
+                        `}
+                    >
+                        {isMobileNavOpen ? <X size={22} /> : <Menu size={22} />}
+                    </button>
+
+                    {/* Theme Toggle Button - Now visible on all pages */}
+<button
+    type="button"
+    onClick={toggleTheme}
+    aria-label={`Switch to ${isDarkTheme ? "light" : "dark"} mode`}
+    title={`Switch to ${isDarkTheme ? "light" : "dark"} mode`}
+    className={`login-theme-icon cursor-pointer flex items-center justify-center transition-opacity hover:opacity-80 ${isDarkTheme ? "login-theme-icon-dark text-white" : "text-gray-700"}`}
+>
+    {isDarkTheme ? <Sun size={19} /> : <Moon size={19} />}
+</button>
+
                     {!isAuthPage && (
                         <>
-                            
-
                             {isAuthenticated ? (
                                 <div className="flex items-center gap-4 relative" ref={dropdownRef}>
-
-                                  {/*
-                                    <button className="text-gray-500 hover:bg-gray-100 p-1 rounded-md relative">
-                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
-                                        <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
-                                    </button>
-
-                                    <div className="flex items-center gap-1 text-gray-500 font-medium cursor-pointer">
-                                        <svg className="w-5 h-5 text-orange-400" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.334-.398-1.817a1 1 0 00-1.487-.876 7.438 7.438 0 00-3.195 3.503c-.803 1.712-.851 3.502-.556 5.056.302 1.566 1.07 2.927 2.189 3.68 1.14.769 2.526.987 3.658.987a8 8 0 005.823-2.482c1.477-1.502 2.299-3.581 2.299-5.474 0-2.047-.777-4.034-2.215-5.96a.5.5 0 00-.056-.067c-.308-.352-.649-.689-1.012-1.011z" clipRule="evenodd" /></svg>
-                                        <span>{user?.streak || 0}</span>
-                                    </div>
-
-                                    
-                                    
-                                            <div style={statBoxStyle}>
-                                              <span>925</span>
-                                              <Plus style={plusIconStyle} />
-                                            </div>
-                                            */}
-
-                                    {/* Trigger Button with Dynamic Image/Placeholder */}
                                     <div 
                                         className={`cursor-pointer w-7 h-7 rounded-full border border-gray-200 overflow-hidden relative transition-all ${loading ? 'animate-avatar-pulse' : 'hover:opacity-80'}`} 
                                         onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -296,12 +296,9 @@ const navLinkStyles = ({ isActive }) =>
                                                     </div>
                                                 </div>
 
-                                               
-
                                                 <div className="h-[1px] bg-gray-100 mx-4 mb-2" />
 
                                                 <div className="text-gray-700">
-                                                    
                                                     <div 
                                                         onClick={() => {
                                                             navigate('/profile');
@@ -312,147 +309,186 @@ const navLinkStyles = ({ isActive }) =>
                                                         <span>⚙️</span> Settings
                                                     </div>
 
-
                                                     <div className="px-3 py-2">
-    {/* Appearance Row */}
-    <div
-        onClick={() => setAppearanceOpen(!appearanceOpen)}
-        className="hover:bg-gray-50 cursor-pointer flex items-center justify-between px-2 py-2 rounded-md"
-    >
-        <span className="flex items-center gap-3">
-            🎨 Appearance
-        </span>
+                                                        <div
+                                                            onClick={() => setAppearanceOpen(!appearanceOpen)}
+                                                            className="hover:bg-gray-50 cursor-pointer flex items-center justify-between px-2 py-2 rounded-md"
+                                                        >
+                                                            <span className="flex items-center gap-3">
+                                                                🎨 Appearance
+                                                            </span>
+                                                            <span className="text-gray-400 text-xs">
+                                                                {appearance} &gt;
+                                                            </span>
+                                                        </div>
 
-        <span className="text-gray-400 text-xs">
-            {appearance} &gt;
-        </span>
-    </div>
+                                                        {appearanceOpen && (
+                                                            <div className="ml-8 mt-1 mb-2 space-y-1">
+                                                                <div
+                                                                    onClick={() => {
+                                                                        setAppearance("Default");
+                                                                        localStorage.setItem("appearance", "Default");
+                                                                        setAppearanceOpen(false);
+                                                                    }}
+                                                                    className={`px-3 py-2 rounded-md text-sm cursor-pointer ${
+                                                                        appearance === "Default"
+                                                                            ? "bg-gray-100 text-gray-900 font-medium"
+                                                                            : "text-gray-600 hover:bg-gray-50"
+                                                                    }`}
+                                                                >
+                                                                    Default
+                                                                </div>
 
-    {/* Options */}
-    {appearanceOpen && (
-        <div className="ml-8 mt-1 mb-2 space-y-1">
+                                                                <div
+                                                                    onClick={() => {
+                                                                        setAppearance("Light");
+                                                                        localStorage.setItem("appearance", "Light");
+                                                                        setAppearanceOpen(false);
+                                                                    }}
+                                                                    className={`px-3 py-2 rounded-md text-sm cursor-pointer ${
+                                                                        appearance === "Light"
+                                                                            ? "bg-gray-100 text-gray-900 font-medium"
+                                                                            : "text-gray-600 hover:bg-gray-50"
+                                                                    }`}
+                                                                >
+                                                                    Light
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
 
-            {/* Default */}
-            <div
-                onClick={() => {
-                    setAppearance("Default");
-                    localStorage.setItem("appearance", "Default");
-                    setAppearanceOpen(false);
-                }}
-                className={`px-3 py-2 rounded-md text-sm cursor-pointer ${
-                    appearance === "Default"
-                        ? "bg-gray-100 text-gray-900 font-medium"
-                        : "text-gray-600 hover:bg-gray-50"
-                }`}
-            >
-                Default
-            </div>
+                                                    {/* Admin & Super Admin Shared Links */}
+                                                    {isAdminOrSuperAdmin && (
+                                                        <>
+                                                            <div className="h-[1px] bg-gray-100 mx-4 my-2" />
 
-            {/* Light */}
-            <div
-                onClick={() => {
-                    setAppearance("Light");
-                    localStorage.setItem("appearance", "Light");
-                    setAppearanceOpen(false);
-                }}
-                className={`px-3 py-2 rounded-md text-sm cursor-pointer ${
-                    appearance === "Light"
-                        ? "bg-gray-100 text-gray-900 font-medium"
-                        : "text-gray-600 hover:bg-gray-50"
-                }`}
-            >
-                Light
-            </div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/bundles');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Bundle Manager
+                                                            </div>
 
-        </div>
-    )}
-</div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/rooms');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Room Manager
+                                                            </div>
 
-                                                    {user?.role === 'admin' && (
-          <>
-            <div className="h-[1px] bg-gray-100 mx-4 my-2" />
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/shop');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Shop Manager
+                                                            </div>
 
-            <div 
-              onClick={() => {
-                navigate('/admin/bundles');
-                setIsMenuOpen(false);
-              }}
-              className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
-            >
-              <span>🛡️</span> Admin Bundle Manager
-            </div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/actions');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Action Manager
+                                                            </div>
 
-            <div 
-              onClick={() => {
-                navigate('/admin/rooms');
-                setIsMenuOpen(false);
-              }}
-              className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
-            >
-              <span>🛡️</span> Admin Room Manager
-            </div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/achievements');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Achievement Manager
+                                                            </div>
 
-            <div 
-              onClick={() => {
-                navigate('/admin/actions');
-                setIsMenuOpen(false);
-              }}
-              className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
-            >
-              <span>🛡️</span> Admin Action Manager
-            </div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/courses');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Course Manager
+                                                            </div>
 
-            <div 
-              onClick={() => {
-                navigate('/admin/achievements');
-                setIsMenuOpen(false);
-              }}
-              className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
-            >
-              <span>🛡️</span> Admin Achievement Manager
-            </div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/panel');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin DSA Problem Manager
+                                                            </div>
 
-            <div 
-              onClick={() => {
-                navigate('/admin/courses');
-                setIsMenuOpen(false);
-              }}
-              className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
-            >
-              <span>🛡️</span> Admin Course Manager
-            </div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/mcqPanel');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin MCQ Problem Manager
+                                                            </div>
 
-            <div 
-              onClick={() => {
-                navigate('/admin/panel');
-                setIsMenuOpen(false);
-              }}
-              className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
-            >
-              <span>🛡️</span> Admin DSA Problem Manager
-            </div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/recommend');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Recommend Manager
+                                                            </div>
 
-            <div 
-              onClick={() => {
-                navigate('/admin/mcqPanel');
-                setIsMenuOpen(false);
-              }}
-              className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
-            >
-              <span>🛡️</span> Admin MCQ Problem Manager
-            </div>
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/help/center');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Help Center Manager
+                                                            </div>
 
-            <div 
-              onClick={() => {
-                navigate('/admin/jobpanel');
-                setIsMenuOpen(false);
-              }}
-              className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
-            >
-              <span>🛡️</span> Admin Job Manager
-            </div>
-          </>
-        )}
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/jobpanel');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-blue-50 cursor-pointer flex items-center gap-3 text-blue-600 font-semibold transition-colors"
+                                                            >
+                                                                <span>🛡️</span> Admin Job Manager
+                                                            </div>
+                                                        </>
+                                                    )}
+
+                                                    {/* Exclusive Super Admin Links */}
+                                                    {isSuperAdmin && (
+                                                        <>
+                                                            <div className="h-[1px] bg-gray-100 mx-4 my-2" />
+                                                            <div 
+                                                                onClick={() => {
+                                                                    navigate('/admin/super-admin');
+                                                                    setIsMenuOpen(false);
+                                                                }}
+                                                                className="px-5 py-2 hover:bg-purple-50 cursor-pointer flex items-center gap-3 text-purple-600 font-bold transition-colors"
+                                                            >
+                                                                <span>⚡</span> Super Admin Manager
+                                                            </div>
+                                                        </>
+                                                    )}
                                                     
                                                     <div className="h-[1px] bg-gray-100 mx-4 my-2" />
                                                     
@@ -469,102 +505,188 @@ const navLinkStyles = ({ isActive }) =>
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-2 font-montserrat">
-<div className="relative ml-4">
+                                    <div className="relative ml-4">
+                                        <NavLink
+                                            to={`/accounts/signup?redirectTo=${location.pathname}`}
+                                            state={{ backgroundLocation: location }}
+                                            className={navLinkStyles}
+                                        >
+                                            <span className={navText}>Register</span>
+                                        </NavLink>
 
-  <NavLink
-    to={`/accounts/signup?redirectTo=${location.pathname}`}
-    state={{ backgroundLocation: location }}
-    className={navLinkStyles}
-  >
-    <span className={navText}>Register</span>
-  </NavLink>
+                                        {showCard && (
+                                            <motion.div
+                                                className="absolute top-8 left-1/2 -translate-x-1/2 bg-white shadow-lg rounded-sm text-sm"
+                                                animate={{ x: [0, -5, 5, -5, 5, 0] }}
+                                                transition={{ duration: 0.4, repeat: Infinity, repeatDelay: 3.6 }}
+                                            >
+                                                <div className="absolute bg-[#2874F0] -top-1 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45"></div>
 
-  {showCard && (
-    <motion.div
-      className="absolute top-8 left-1/2 -translate-x-1/2 bg-white shadow-lg rounded-sm text-sm"
-      animate={{ x: [0, -5, 5, -5, 5, 0] }}
-      transition={{ duration: 0.4, repeat: Infinity, repeatDelay: 3.6 }}
-    >
-      <div className="absolute bg-[#2874F0] -top-1 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45"></div>
-
-      <NavLink
-        to={`/accounts/signup?redirectTo=${location.pathname}`}
-        state={{ backgroundLocation: location }}
-        className="block text-center bg-[#2874F0] text-white px-7 py-4 rounded-sm font-medium whitespace-nowrap"
-      >
-        Register
-      </NavLink>
-    </motion.div>
-  )}
-
-</div>                                   <span className="text-gray-800">or</span>
-                                    <NavLink to={`/accounts/login?redirectTo=${location.pathname}`} state={{ backgroundLocation: location }} className={navLinkStyles}>  <span className={navText}>Sign in</span></NavLink>
+                                                <NavLink
+                                                    to={`/accounts/signup?redirectTo=${location.pathname}`}
+                                                    state={{ backgroundLocation: location }}
+                                                    className="block text-center bg-[#2874F0] text-white px-7 py-4 rounded-sm font-medium whitespace-nowrap"
+                                                >
+                                                    Register
+                                                </NavLink>
+                                            </motion.div>
+                                        )}
+                                    </div>
+                                    <span className="text-gray-800">or</span>
+                                    <NavLink to={`/accounts/login?redirectTo=${location.pathname}`} state={{ backgroundLocation: location }} className={navLinkStyles}>
+                                        <span className={navText}>Sign in</span>
+                                    </NavLink>
                                 </div>
                             )}
                         </>
                     )}
                         
                     <Link
-  to="/premium"
-  className="
-    group relative select-none cursor-pointer p-[1px] inline-block
-    overflow-hidden shadow-sm 
-    rounded-full hover:rounded-none
-    hover:shadow-lg hover:shadow-yellow-500/30
-    transition-all duration-300 ease-out hover:duration-0
-  "
->
-  {/* The Small Rotating Border Line (Matches first button) */}
-  <span 
-    className="
-      absolute inset-[-300%] 
-      animate-[spin_4s_linear_infinite] 
-      bg-[conic-gradient(from_0deg,transparent_75%,#fcd34d_90%,#fbbf24_95%,#f59e0b_100%)]
-      group-hover:hidden
-    " 
-  />
-
-  {/* The Button Body */}
-  <span
-    className="
-      relative block px-5 py-1.5 
-      border border-yellow-300/40
-      rounded-full group-hover:rounded-none
-      transition-all duration-300 ease-out hover:duration-0
-      
-      /* GOLD GRADIENT */
-      bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500
-      
-      /* Reverts color coordinates smoothly on hover */
-      hover:from-yellow-500 hover:via-amber-400 hover:to-yellow-300
-    "
-  >
-    <span
-      className="
-        inline-flex items-center gap-1
-        font-noto font-bold tracking-wide
-        text-yellow-900
-        transform transition-transform duration-150 ease-out
-        group-hover:scale-110 group-active:scale-95
-      "
-    >
-      <span className="star-effect">⭐</span>
-      Premium
-    </span>
-
-    {/* Bottom underline effect */}
-    <span
-      className="
-        absolute left-0 bottom-0 h-[2.5px] w-0 z-10
-        bg-gradient-to-r from-amber-500 via-orange-600 to-amber-700
-        transition-all duration-300 ease-out
-        group-hover:w-full
-      "
-    />
-  </span>
-</Link>
+                        to="/premium"
+                        className="
+                            group relative select-none cursor-pointer p-[1px] inline-block
+                            overflow-hidden shadow-sm 
+                            rounded-full hover:rounded-none
+                            hover:shadow-lg hover:shadow-yellow-500/30
+                            transition-all duration-300 ease-out hover:duration-0
+                            max-sm:hidden
+                        "
+                    >
+                        <span 
+                            className="
+                                absolute inset-[-300%] 
+                                animate-[spin_4s_linear_infinite] 
+                                bg-[conic-gradient(from_0deg,transparent_75%,#fcd34d_90%,#fbbf24_95%,#f59e0b_100%)]
+                                group-hover:hidden
+                            " 
+                        />
+                        <span
+                            className="
+                                relative block px-5 py-1.5 
+                                border border-yellow-300/40
+                                rounded-full group-hover:rounded-none
+                                transition-all duration-300 ease-out hover:duration-0
+                                bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500
+                                hover:from-yellow-500 hover:via-amber-400 hover:to-yellow-300
+                            "
+                        >
+                            <span
+                                className="
+                                    inline-flex items-center gap-1
+                                    font-noto font-bold tracking-wide
+                                    text-yellow-900
+                                    transform transition-transform duration-150 ease-out
+                                    group-hover:scale-110 group-active:scale-95
+                                "
+                            >
+                                <span className="star-effect">⭐</span>
+                                Premium
+                            </span>
+                            <span
+                                className="
+                                    absolute left-0 bottom-0 h-[2.5px] w-0 z-10
+                                    bg-gradient-to-r from-amber-500 via-orange-600 to-amber-700
+                                    transition-all duration-300 ease-out
+                                    group-hover:w-full
+                                "
+                            />
+                        </span>
+                    </Link>
                 </div>
             </nav>
+
+            <AnimatePresence>
+                {isMobileNavOpen && (
+                    <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className={`
+                            xl:hidden border-t backdrop-blur-md
+                            ${isDarkTheme
+                                ? "border-white/10 bg-[#0f172a]/95 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+                                : "border-black/5 bg-white/95 shadow-lg"}
+                        `}
+                    >
+                        <nav className="container mx-auto flex flex-col gap-0.5 px-4 py-3 font-montserrat text-sm">
+                            {[
+                                ["/explore7", "Explore7"],
+                                ["/game", "Battle/Arena"],
+                                ["/7problem", "7Problem"],
+                                ["/7course", "7Course"],
+                                ["/7jobs", "7Jobs"],
+                            ].map(([to, label]) => (
+                                <NavLink
+                                    key={to}
+                                    to={to}
+                                    onClick={() => setIsMobileNavOpen(false)}
+                                    className={`
+                                        rounded-lg px-4 py-3 font-normal transition-colors
+                                        ${isDarkTheme
+                                            ? "text-gray-200 hover:bg-white/10 active:bg-white/15"
+                                            : "text-gray-700 hover:bg-gray-100 active:bg-gray-200"}
+                                    `}
+                                >
+                                    {label}
+                                </NavLink>
+                            ))}
+                            <div className="mt-1.5 flex justify-center">
+                                <Link
+                                    to="/premium"
+                                    onClick={() => setIsMobileNavOpen(false)}
+                                    className="
+                                        group relative select-none cursor-pointer p-[1px] inline-block
+                                        overflow-hidden shadow-sm 
+                                        rounded-full hover:rounded-none
+                                        hover:shadow-lg hover:shadow-yellow-500/30
+                                        transition-all duration-300 ease-out hover:duration-0
+                                    "
+                                >
+                                    <span
+                                        className="
+                                            absolute inset-[-300%]
+                                            animate-[spin_4s_linear_infinite]
+                                            bg-[conic-gradient(from_0deg,transparent_75%,#fcd34d_90%,#fbbf24_95%,#f59e0b_100%)]
+                                            group-hover:hidden
+                                        "
+                                    />
+                                    <span
+                                        className="
+                                            relative block px-5 py-1.5
+                                            border border-yellow-300/40
+                                            rounded-full group-hover:rounded-none
+                                            transition-all duration-300 ease-out hover:duration-0
+                                            bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500
+                                            hover:from-yellow-500 hover:via-amber-400 hover:to-yellow-300
+                                        "
+                                    >
+                                        <span
+                                            className="
+                                                inline-flex items-center gap-1
+                                                font-noto font-bold tracking-wide
+                                                text-yellow-900
+                                                transform transition-transform duration-150 ease-out
+                                                group-hover:scale-110 group-active:scale-95
+                                            "
+                                        >
+                                            <span className="star-effect">⭐</span>
+                                            Premium
+                                        </span>
+                                        <span
+                                            className="
+                                                absolute left-0 bottom-0 h-[2.5px] w-0 z-10
+                                                bg-gradient-to-r from-amber-500 via-orange-600 to-amber-700
+                                                transition-all duration-300 ease-out
+                                                group-hover:w-full
+                                            "
+                                        />
+                                    </span>
+                                </Link>
+                            </div>
+                        </nav>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </header>
     );
 }

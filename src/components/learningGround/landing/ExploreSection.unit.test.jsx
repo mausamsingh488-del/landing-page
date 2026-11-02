@@ -9,7 +9,7 @@ vi.mock("react-router", async () => {
     ...actual,
     NavLink: ({ to, children }) => (
       <a href={to} data-testid="navlink">
-        {children}
+        {children} {children}
       </a>
     ),
   };

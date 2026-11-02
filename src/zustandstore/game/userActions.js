@@ -159,26 +159,34 @@ const createUserActions = (set, get) => ({
     },
 
     /* ============================================================
-       🎁 CLAIM UPDATE
+        🎁 CLAIM UPDATE
     ============================================================ */
 
     updateAfterClaim: (data) =>
-        set((state) => ({
-            coins:
-                data.coins ??
-                state.coins,
+        set((state) => {
+            if (!data) return state;
 
-            nextBonusTime:
-                data.nextBonusTime
-                    ? new Date(
-                        data.nextBonusTime
-                    ).getTime()
+            // ✅ Backend ke `updatedUserInventory` object se data nikalna
+            const inventory = data.updatedUserInventory || {};
+
+            return {
+                coins: inventory.coins !== undefined ? Number(inventory.coins) : (data.coins ?? state.coins),
+                
+                eventTickets: inventory.eventTickets !== undefined ? Number(inventory.eventTickets) : state.eventTickets,
+                
+                vouchers: inventory.vouchers !== undefined ? inventory.vouchers : state.vouchers,
+                
+                powerUps: inventory.powerUps !== undefined ? inventory.powerUps : state.powerUps,
+
+                nextBonusTime: data.nextBonusTime
+                    ? new Date(data.nextBonusTime).getTime()
                     : state.nextBonusTime,
 
-            videoRewardCount:
-                data.videoRewardCount ??
-                state.videoRewardCount,
-        })),
+                videoRewardCount:
+                    data.videoRewardCount ??
+                    state.videoRewardCount,
+            };
+        }),
 
     /* ============================================================
        📊 STATS

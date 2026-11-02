@@ -12,6 +12,7 @@ import Typewriter from "../../components/learningGround/Typewriter";
 
 import Header from '../../components/learningGround/Header';
 import Footer2 from '../../components/learningGround/Footer';
+import LoginNoticeBar from './login/LoginNoticeBar';
 
 const blockedDomains = [
   "tempmail.com",
@@ -160,11 +161,12 @@ useEffect(() => {
 
 
   return (
-    <div className="min-h-screen flex flex-col" style={{
+    <div className="auth-page min-h-screen flex flex-col" style={{
             background: 'linear-gradient(90deg, #fce4ec 0%, #ffffff 50%, #e0f7fa 100%)',
             border: '1px solid rgba(0,0,0,0.05)' // Optional: subtle border to define edges
         }}>
       <Header />
+      <LoginNoticeBar />
       <main className="flex-grow flex items-center justify-center p-2">
         <div className="card w-full max-w-sm shadow-xl" style={{
             background: 'linear-gradient(90deg, #e0f7fa 0%, #ffffff 50%, #fce4ec 100%)',
@@ -196,11 +198,12 @@ useEffect(() => {
 
             <form onSubmit={handleSubmit(onSubmit)} className="w-full">
               <div className="text-gray-800 form-control relative w-full mt-6">
+            <div className="relative w-full">
             <input
   type="email"
-  placeholder="E-mail address*"
+  placeholder=" "
   className={`
-    input input-bordered w-full
+    input input-bordered w-full peer
     ${errors.emailId ? "input-error" : ""}
     shadow-none
 
@@ -214,6 +217,28 @@ useEffect(() => {
   `}
   {...register("emailId")}
 />
+              <span
+                aria-hidden="true"
+                className="
+                  pointer-events-none
+                  absolute
+                  left-4
+                  top-1/2
+                  -translate-y-1/2
+                  text-sm
+                  text-gray-400
+                  transition-opacity
+                  duration-200
+                  peer-focus:opacity-0
+                  peer-[:not(:placeholder-shown)]:opacity-0
+                "
+              >
+                E-mail address
+                <span className="text-red-500">
+                  *
+                </span>
+              </span>
+            </div>
 
            
 
@@ -230,7 +255,7 @@ useEffect(() => {
               {/* Turnstile Section */}
               <div className="mt-3 flex flex-col items-center">
 
-  <div className="relative w-[300px] h-[65px]">
+  <div className="turnstile-container relative w-[300px] h-[65px]">
 
     {/* Shimmer - only for initial loading */}
     <div

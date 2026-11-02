@@ -1,22 +1,32 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useGame } from "../../context/GameContext";
-import CoinDetailOverlay from "./CoinDetailOverlay"; // Import here
-
-const packs = [
-  { tag: "BEST DEAL", base: "1.10M", bonus: "80%", total: "2.00M", price: "$99.99", free: true },
-  { tag: "POPULAR", base: "480K", bonus: "65%", total: "800K", price: "$49.99" },
-  { base: "160K", bonus: "60%", total: "256K", price: "$19.99" },
-  { base: "80K", bonus: "40%", total: "112K", price: "$9.99" },
-  { base: "40K", bonus: "30%", total: "52K", price: "$4.99" },
-  { base: "16K", bonus: "25%", total: "20K", price: "$1.99" },
-  { base: "16K", bonus: "25%", total: "20K", price: "$1.99" },
-];
+import CoinDetailOverlay from "./CoinDetailOverlay"; 
+import axiosClient from "../../utils/axiosClient";
 
 export default function CoinShop() {
   const { closeOverlay } = useGame();
+  const [packs, setPacks] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [activePack, setActivePack] = useState(null);
+
+  useEffect(() => {
+    const fetchCoinCatalog = async () => {
+      try {
+        const res = await axiosClient.get("/shop/catalog/coin");
+        if (res.data && res.data.success) {
+          setPacks(res.data.data || res.data.items || []);
+        }
+      } catch (err) {
+        console.error("Failed to fetch coin shop items:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchCoinCatalog();
+  }, []);
 
   return (
     <motion.div
@@ -34,35 +44,54 @@ export default function CoinShop() {
       </div>
 
       <div style={styles.container}>
-        {packs.map((p, i) => (
-          <div key={i} style={styles.rowWrapper}>
-            {p.tag && <div style={styles.tag}>{p.tag}</div>}
-            {p.free && <div style={styles.free}>FREE!</div>}
+        {loading ? (
+          <div style={{ color: "#aaa", textAlign: "center", gridColumn: "1 / -1", alignSelf: "center", fontWeight: 700 }}>
+            Loading Coin Packs...
+          </div>
+        ) : packs.length === 0 ? (
+          <div style={{ color: "#aaa", textAlign: "center", gridColumn: "1 / -1", alignSelf: "center", fontWeight: 700 }}>
+            No coin packs available right now.
+          </div>
+        ) : (
+          packs.map((p, i) => (
+            <div key={p._id || i} style={styles.rowWrapper}>
+              {p.tag && <div style={styles.tag}>{p.tag}</div>}
+              {p.isFree && <div style={styles.free}>FREE!</div>}
 
-            <div
-              onClick={() => setActivePack(p)}
-              style={{
-                ...styles.row,
-                cursor: 'pointer',
-                ...(p.tag ? styles.rowActive : styles.rowInactive),
-              }}
-            >
-              <div style={styles.left}>
-                <div style={p.tag ? styles.base : styles.baseInactive}>{p.base}</div>
-                <div style={styles.bonus}>+ {p.bonus}</div>
-                <div style={styles.equal}>=</div>
-                <div style={p.tag ? styles.total : styles.totalInactive}>
-                  {p.total} <span style={styles.coin}>🪙</span>
+              <div
+                onClick={() => setActivePack(p)}
+                style={{
+                  ...styles.row,
+                  cursor: 'pointer',
+                  ...(p.tag ? styles.rowActive : styles.rowInactive),
+                }}
+              >
+                <div style={styles.left}>
+                  <div style={p.tag ? styles.base : styles.baseInactive}>{p.baseAmount}</div>
+                  {/* Bonus amount ke sath % append kiya gaya hai */}
+                  <div style={styles.bonus}>+ {p.bonusAmount}{p.bonusAmount && !p.bonusAmount.includes('%') ? '%' : ''}</div>
+                  <div style={styles.equal}>=</div>
+                  <div style={p.tag ? styles.total : styles.totalInactive}>
+                    {p.totalAmount} <span style={styles.coin}>🪙</span>
+                  </div>
+                </div>
+
+                <div style={styles.right}>
+                  <div style={styles.price}>
+                    {p.price?.currency === "INR" ? "₹" : "$"}
+                    {p.price?.amount}
+                  </div>
+                  <button 
+                    style={styles.buy} 
+                    onClick={(e) => { e.stopPropagation(); setActivePack(p); }}
+                  >
+                    Buy
+                  </button>
                 </div>
               </div>
-
-              <div style={styles.right}>
-                <div style={styles.price}>{p.price}</div>
-                <button style={styles.buy} onClick={(e) => { e.stopPropagation(); setActivePack(p); }}>Buy</button>
-              </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
 
       <AnimatePresence>
@@ -74,7 +103,6 @@ export default function CoinShop() {
   );
 }
 
-// Keep your styles object here for the CoinShop rows...
 const styles = {
     wrapper: { position: "absolute", inset: 0, background: "#2b2f36", borderRadius: 16, display: "flex", flexDirection: "column", overflow: "hidden" },
     header: { height: 60, background: "#1f2228", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 12px", position: "relative" },

@@ -403,136 +403,57 @@ function MCQHomepage() {
 
       <main className="relative max-w-[1400px] mx-auto px-4 py-6">
 
-  {/* =========================
-      🔒 COMING SOON OVERLAY
-  ========================== */}
+        {/* Active MCQ Content */}
+        <div className="flex gap-6">
 
-  {/* Blurred MCQ Content */}
-  <div className="blur-md pointer-events-none select-none">
-    <div className="flex gap-6">
+          <div className="flex-1 min-w-0">
+            <FilterPanel
+              filters={filters}
+              setFilters={setFilters}
+              searchInput={searchInput}
+              setSearchInput={setSearchInput}
+              questions={questions}
+            />
 
-      <div className="flex-1 min-w-0">
-        <FilterPanel
-          filters={filters}
-          setFilters={setFilters}
-          searchInput={searchInput}
-          setSearchInput={setSearchInput}
-          questions={questions}
-        />
+            <QuestionTable
+              finalQuestions={finalQuestions}
+              lastQuestionRef={lastQuestionRef}
+              getDifficultyColor={getDifficultyColor}
+              loading={loading}
+            />
+          </div>
 
-        <QuestionTable
-          finalQuestions={finalQuestions}
-          lastQuestionRef={lastQuestionRef}
-          getDifficultyColor={getDifficultyColor}
-          loading={loading}
-        />
-      </div>
+          <div className="hidden xl:flex flex-col w-72 gap-4 shrink-0">
+            <StatsSidebar
+              setShowBook={setShowBook}
+              featuredQuizzes={featuredQuizzes}
+              solvedCount={solvedCount}
+              totalQuestions={totalQuestions}
+              userStats={userStats}
+              todaySolvedQuestions={todaySolvedQuestions}
+            />
 
-      <div className="hidden xl:flex flex-col w-72 gap-4 shrink-0">
-        <StatsSidebar
-          setShowBook={setShowBook}
-          featuredQuizzes={featuredQuizzes}
-          solvedCount={solvedCount}
-          totalQuestions={totalQuestions}
-          userStats={userStats}
-          todaySolvedQuestions={todaySolvedQuestions}
-        />
+            <MCQJourneyHeatmap
+              activityMap={activityMap}
+              stats={stats}
+            />
+          </div>
 
-        <MCQJourneyHeatmap
-          activityMap={activityMap}
-          stats={stats}
-        />
-      </div>
+        </div>
 
-    </div>
-  </div>
+        {/* Book modal remains functional */}
+        {showBook && (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
+            <div
+              className="absolute inset-0"
+              onClick={() => setShowBook(false)}
+            />
 
+            <BookModal onClose={() => setShowBook(false)} />
+          </div>
+        )}
 
-  {/* =========================
-      🚀 COMING SOON MESSAGE
-  ========================== */}
-
-  <div className="absolute inset-0 z-20 flex items-center justify-center px-4">
-
-    <div
-      className="
-        w-full max-w-md
-        rounded-3xl
-        bg-white/95
-        backdrop-blur-xl
-        border border-gray-200
-        shadow-2xl
-        px-8 py-10
-        text-center
-      "
-    >
-
-      {/* Icon */}
-      <div
-        className="
-          mx-auto mb-5
-          w-16 h-16
-          rounded-2xl
-          bg-gradient-to-br from-indigo-500 to-purple-600
-          flex items-center justify-center
-          text-3xl
-          shadow-lg
-        "
-      >
-        🧠
-      </div>
-
-      {/* Badge */}
-      <span
-        className="
-          inline-flex items-center
-          px-3 py-1
-          rounded-full
-          text-xs font-semibold
-          uppercase tracking-wider
-          bg-indigo-50
-          text-indigo-600
-          border border-indigo-100
-          mb-4
-        "
-      >
-        Coming Soon
-      </span>
-
-      {/* Heading */}
-      <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
-        MCQ Arena
-      </h2>
-
-      {/* Description */}
-      <p className="mt-3 text-gray-500 text-sm sm:text-base leading-relaxed">
-        We're preparing an exciting MCQ experience with
-        quizzes, categories, exams, streaks and more.
-      </p>
-
-      {/* Bottom message */}
-      <div className="mt-6 flex items-center justify-center gap-2 text-sm text-gray-400">
-        <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
-        <span>We're working on it 🚀</span>
-      </div>
-
-    </div>
-  </div>
-
-
-  {/* Book modal remains functional if you want it later */}
-  {showBook && (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
-      <div
-        className="absolute inset-0"
-        onClick={() => setShowBook(false)}
-      />
-
-      <BookModal onClose={() => setShowBook(false)} />
-    </div>
-  )}
-
-</main>
+      </main>
 
       <Footer2 />
     </div>

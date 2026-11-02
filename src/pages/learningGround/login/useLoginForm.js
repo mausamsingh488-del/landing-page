@@ -525,82 +525,103 @@ export const useLoginForm = () => {
       );
     };
 
-  // ---------------------------------------------
+// ---------------------------------------------
   // SUBMIT
   // ---------------------------------------------
 
-  const onSubmit =
-    async (data) => {
-      // Remember user
-      if (data.rememberMe) {
-        localStorage.setItem(
-          "rememberedUser",
-          data.userNameOrEmail
-        );
+  const onSubmit = async (data) => {
+    // 1. INSTANT OFFLINE CHECK
+    if (!navigator.onLine) {
+      toast.error(
+        "You are currently offline. Please check your internet connection."
+      );
+      return;
+    }
+
+    // Remember user
+    if (data.rememberMe) {
+      localStorage.setItem("rememberedUser", data.userNameOrEmail);
+    } else {
+      localStorage.removeItem("rememberedUser");
+    }
+
+    try {
+      const user = await dispatch(loginUser(data)).unwrap();
+
+      const redirectTo = searchParams.get("redirectTo") || "/explore7";
+
+      if (redirectTo === "/game") {
+        navigate(`/game?code=${user.currentSession}`, {
+          replace: true,
+        });
       } else {
-        localStorage.removeItem(
-          "rememberedUser"
-        );
+        navigate(redirectTo, {
+          replace: true,
+        });
       }
 
-      try {
-        const user =
-          await dispatch(
-            loginUser(data)
-          ).unwrap();
+      toast.success(`Welcome back, ${user.username}!`);
 
-        const redirectTo =
-          searchParams.get(
-            "redirectTo"
-          ) || "/explore7";
+      localStorage.setItem("login-event", Date.now().toString());
+      
+    } catch (err) {
+      // 1. Debugging ke liye console me log karein
+      console.error("Login API Error:", err);
 
+      // 2. NETWORK ERROR CHECK
+      if (
+        err?.message === "Network Error" ||
+        err?.message === "Failed to fetch" ||
+        err?.code === "ERR_NETWORK"
+      ) {
+        toast.error(
+          "Unable to connect to the server. Please check your internet connection or try again later."
+        );
+      } 
+      // 3. 500 SERVER ERROR CHECK (HTTP status available ho tab)
+      else if (err?.status >= 500 || err?.code === "ERR_BAD_RESPONSE") {
+        toast.error(
+          "Internal Server Error. Our team is looking into it."
+        );
+      } 
+      // 4. FIELD-SPECIFIC ERROR (Backend validation - e.g., Invalid credentials)
+      else if (err?.field) {
+        setError(err.field, {
+          type: "manual",
+          message: err.message,
+        });
+      } 
+      // 5. STRING ERROR (Intercept "Something went wrong")
+      else if (typeof err === "string") {
+        if (err.toLowerCase().includes("something went wrong")) {
+          toast.error(
+            "Server Error: Unable to process your request at this time."
+          );
+        } else {
+          toast.error(err); // Agar koi valid readable string error hai
+        }
+      } 
+      // 6. OBJECT ERROR MESSAGE (Intercept generic errors)
+      else if (err?.message) {
         if (
-          redirectTo === "/game"
+          err.message.toLowerCase().includes("something went wrong") || 
+          err.message.includes("500")
         ) {
-          navigate(
-            `/game?code=${user.currentSession}`,
-            {
-              replace: true,
-            }
+          toast.error(
+            "Internal Server Error: The system encountered an unexpected problem."
           );
         } else {
-          navigate(
-            redirectTo,
-            {
-              replace: true,
-            }
-          );
+          toast.error(err.message); // Agar backend proper message bhej raha hai (e.g. "User not found")
         }
-
-        toast.success(
-          `Welcome back, ${user.username}`
+      } 
+      // 7. FINAL FALLBACK
+      else {
+        toast.error(
+          "Login failed due to a server error. Please try again."
         );
-      } catch (err) {
-        if (err?.field) {
-          setError(
-            err.field,
-            {
-              type: "manual",
-              message: err.message,
-            }
-          );
-        } else if (
-          typeof err === "string"
-        ) {
-          toast.error(err);
-        } else if (
-          err?.message
-        ) {
-          toast.error(
-            err.message
-          );
-        } else {
-          toast.error(
-            "Login failed"
-          );
-        }
       }
-    };
+    }
+  };
 
   return {
     // Form

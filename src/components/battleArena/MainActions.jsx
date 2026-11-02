@@ -174,7 +174,6 @@ export default function MainActions() {
     onClick={() => openOverlay("FREEREWARD")}
   >
     <Gift size={35} color="#facc15" />
-    <span style={styles.giftLabel}>Gifts</span>
   </button>
 
       <div style={styles.row}>
@@ -398,17 +397,12 @@ const styles = {
     borderRadius: "12px",
     padding: "4px 6px",
     cursor: "pointer",
-    width: "110px",
+    width: "60px",
     height: "45px",
     zIndex: 40,           // Ensure it stays on top
   },
   
-  giftLabel: {
-    color: "#facc15",
-    fontSize: "14px",
-    fontWeight: "bold",
-    whiteSpace: "nowrap",
-  },
+  
 
   actions: {
     display: "flex",

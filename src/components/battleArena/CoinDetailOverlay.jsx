@@ -1,9 +1,44 @@
-import React from "react";
+import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
+import axiosClient from "../../utils/axiosClient"; // Aapke project ka configured axios client
 
 export default function BuyDetailOverlay({ pack, onClose }) {
+  const [loading, setLoading] = useState(false);
+
   if (!pack) return null;
+
+  // Fallback properties for backend schema integration
+  const totalDisplay = pack.totalAmount || pack.total || "";
+  const baseDisplay = pack.baseAmount || pack.base || "";
+  const bonusDisplay = pack.bonusAmount || pack.bonus || "";
+  const currencySymbol = pack.price?.currency === "INR" ? "₹" : "$";
+  const priceAmount = pack.price?.amount || pack.price || "0";
+
+  // --- HANDLE PURCHASE API CALL ---
+  const handlePurchase = async () => {
+    if (!pack._id) {
+      alert("Invalid pack reference ID.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await axiosClient.post("/shop/purchase", {
+        itemId: pack._id,
+        quantity: 1
+      });
+
+      if (res.data && res.data.success) {
+        alert("Purchase Successful! Coins added to your account.");
+        onClose();
+      }
+    } catch (err) {
+      alert("Purchase failed: " + (err.response?.data?.message || err.message));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <motion.div 
@@ -37,21 +72,28 @@ export default function BuyDetailOverlay({ pack, onClose }) {
 
           <div style={styles.detailInfoContainer}>
              <div style={styles.detailPackInfo}>
-                <span style={styles.detailTotalVal}>{pack.total}</span>
+                <span style={styles.detailTotalVal}>{totalDisplay}</span>
                 <span style={styles.detailTotalLabel}>POOL COINS</span>
              </div>
 
              <div style={styles.detailMath}>
-                <span style={{color: '#bbb'}}>{pack.base} Base</span>
-                <span style={{color: '#facc15', fontWeight: 'bold'}}>+ {pack.bonus} Bonus</span>
+                <span style={{color: '#bbb'}}>{baseDisplay} Base</span>
+                <span style={{color: '#facc15', fontWeight: 'bold'}}>
+                  + {bonusDisplay}{bonusDisplay && !String(bonusDisplay).includes('%') ? '%' : ''} Bonus
+                </span>
              </div>
           </div>
 
           <button 
-            style={styles.detailBuyBtn} 
-            onClick={() => console.log(`Processing ₹{pack.price}...`)}
+            style={{
+              ...styles.detailBuyBtn,
+              opacity: loading ? 0.7 : 1,
+              cursor: loading ? "not-allowed" : "pointer"
+            }} 
+            onClick={handlePurchase}
+            disabled={loading}
           >
-            BUY FOR {pack.price}
+            {loading ? "PROCESSING..." : `BUY FOR ${currencySymbol}${priceAmount}`}
           </button>
         </div>
       </motion.div>

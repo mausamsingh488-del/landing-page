@@ -163,7 +163,19 @@ const authSlice = createSlice({
   initialState,
 
   reducers: {
-    // Synchronous reducers go here if needed
+    // Ye synchronous action cross-tab logout ke liye banaya gaya hai
+    clearAuthState: (state) => {
+      state.user = null;
+      state.isAuthenticated = false;
+      state.loading = false;
+      state.error = null;
+      
+      // Agar aap chahein toh baaki data (jaise session/stats) bhi reset kar sakte hain
+      state.sessionCode = null;
+      state.sessionError = null;
+      state.stats = null;
+      state.selectedUser = null;
+    }
   },
 
   extraReducers: (builder) => {
@@ -1193,5 +1205,7 @@ const authSlice = createSlice({
       );
   },
 });
+
+export const { clearAuthState } = authSlice.actions;
 
 export default authSlice.reducer;

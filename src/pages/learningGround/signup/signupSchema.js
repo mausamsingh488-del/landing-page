@@ -61,6 +61,10 @@ export const baseSignupSchema = z.object({
     .string()
     .min(1, "Please select your state"),
 
+  avatar: z
+    .string()
+    .min(1, "Please select an avatar"),
+
   turnstileToken: z
     .string()
     .min(

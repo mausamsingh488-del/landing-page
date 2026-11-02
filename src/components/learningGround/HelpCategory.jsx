@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router";
-import { fetchArticlesByCategory } from "../../utils/helpApi";
+import { fetchArticlesByCategory } from "../../utils/helpApi"; // Updated import path
 import Header2 from "./Header";
 import Footer2 from "./Footer";
 
@@ -25,8 +25,10 @@ export default function HelpCategory() {
     setLoading(true);
 
     fetchArticlesByCategory(category)
-      .then((data) => {
-        setArticles(data);
+      .then((res) => {
+        // Handle array response whether returned directly or nested under data property
+        const list = res?.data || res || [];
+        setArticles(list);
       })
       .catch((err) => {
         console.error("Category fetch error:", err);
@@ -98,11 +100,11 @@ export default function HelpCategory() {
                 {articles.map((a) => (
                   <li
                     key={a._id}
-                    className="p-4 border rounded-lg hover:bg-gray-50"
+                    className="p-4 border rounded-lg hover:bg-gray-50 bg-white shadow-2xs"
                   >
                     <Link
                       to={`/help/${a.slug}`}
-                      className="text-blue-600 font-medium"
+                      className="text-blue-600 font-medium hover:underline text-lg"
                     >
                       {a.title}
                     </Link>

@@ -87,9 +87,7 @@ const ComingSoonCard = ({
       background: `linear-gradient(135deg, ${gradient})`,
     }}
   >
-
     {/* Glass overlay */}
-
     <div
       className="
         absolute inset-0
@@ -99,7 +97,6 @@ const ComingSoonCard = ({
     />
 
     {/* Actual content - blurred */}
-
     <div
       className="
         relative z-10
@@ -114,9 +111,7 @@ const ComingSoonCard = ({
       {children}
     </div>
 
-
     {/* Coming Soon Overlay */}
-
     <div
       className="
         absolute inset-0
@@ -126,7 +121,6 @@ const ComingSoonCard = ({
         backdrop-blur-[2px]
       "
     >
-
       <div
         className="
           px-6 py-3
@@ -137,7 +131,6 @@ const ComingSoonCard = ({
           shadow-lg
         "
       >
-
         <span
           className="
             text-white
@@ -149,11 +142,8 @@ const ComingSoonCard = ({
         >
           🚀 Coming Soon
         </span>
-
       </div>
-
     </div>
-
   </div>
 );
 
@@ -163,7 +153,6 @@ const ComingSoonCard = ({
 ========================= */
 
 const StatsGrid = ({ stats }) => {
-
   const items = [
     {
       label: "Total Accounts",
@@ -208,13 +197,11 @@ const StatsGrid = ({ stats }) => {
         gap-4
       "
     >
-
       {items.map((item, i) => (
         <GlassCard
           key={i}
           gradient={item.gradient}
         >
-
           <p className="text-xs opacity-80">
             {item.label}
           </p>
@@ -223,10 +210,8 @@ const StatsGrid = ({ stats }) => {
             value={item.value}
             suffix={item.suffix}
           />
-
         </GlassCard>
       ))}
-
     </div>
   );
 };
@@ -240,16 +225,12 @@ const AnimatedNumber = ({
   value,
   suffix = "",
 }) => {
-
   const count = useCountUp(value);
 
   return (
     <p className="text-2xl font-bold mt-1">
-
       {count.toLocaleString()}+
-
       {suffix}
-
     </p>
   );
 };
@@ -263,7 +244,6 @@ const PodiumContent = ({
   title,
   data,
 }) => {
-
   const [first, second, third] = data;
 
   return (
@@ -281,7 +261,6 @@ const PodiumContent = ({
           h-48
         "
       >
-
         <PodiumItem
           {...second}
           rank={2}
@@ -297,7 +276,6 @@ const PodiumContent = ({
           {...third}
           rank={3}
         />
-
       </div>
     </>
   );
@@ -314,7 +292,6 @@ const PodiumItem = ({
   score,
   isWinner,
 }) => {
-
   const height =
     rank === 1
       ? "h-36"
@@ -331,7 +308,6 @@ const PodiumItem = ({
         w-24
       "
     >
-
       <div
         className={`
           w-14 h-14
@@ -362,6 +338,7 @@ const PodiumItem = ({
           items-center
           justify-center
           font-bold
+          text-gray-900
 
           ${
             rank === 1
@@ -374,7 +351,6 @@ const PodiumItem = ({
       >
         {rank}
       </div>
-
     </div>
   );
 };
@@ -388,7 +364,6 @@ const RegionContent = ({
   title,
   data,
 }) => {
-
   const [first, second, third] = data;
 
   return (
@@ -406,7 +381,6 @@ const RegionContent = ({
           h-48
         "
       >
-
         <PodiumItem
           name={second.name}
           score={second.users}
@@ -425,7 +399,6 @@ const RegionContent = ({
           score={third.users}
           rank={3}
         />
-
       </div>
     </>
   );
@@ -437,27 +410,60 @@ const RegionContent = ({
 ========================= */
 
 const ExplorePage = () => {
-
   const [totalUsers, setTotalUsers] = useState(0);
 
-useEffect(() => {
-  const fetchStats = async () => {
-    try {
-      const response = await axiosClient.get("/user/explore/stats");
-
-      console.log("EXPLORE STATS:", response.data);
-
-      setTotalUsers(response.data.totalUsers);
-    } catch (error) {
-      console.error("Failed to fetch total accounts:", error);
+  // ==========================================
+  // Theme Synchronization Logic
+  // ==========================================
+  const checkTheme = () => {
+    if (typeof window !== "undefined") {
+      return (
+        localStorage.getItem("login-theme") === "dark" ||
+        document.documentElement.dataset.theme === "dark" ||
+        document.documentElement.classList.contains("dark")
+      );
     }
+    return false;
   };
 
-  fetchStats();
-}, []);
+  const [isDark, setIsDark] = useState(checkTheme);
+
+  useEffect(() => {
+    setIsDark(checkTheme()); 
+
+    const observer = new MutationObserver(() => {
+      setIsDark(checkTheme());
+    });
+
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "class"],
+    });
+
+    const handleStorage = () => setIsDark(checkTheme());
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const response = await axiosClient.get("/user/explore/stats");
+        console.log("EXPLORE STATS:", response.data);
+        setTotalUsers(response.data.totalUsers);
+      } catch (error) {
+        console.error("Failed to fetch total accounts:", error);
+      }
+    };
+
+    fetchStats();
+  }, []);
 
   const stats = {
-
     totalUsers: totalUsers,
     dau: 113,
     activeBattleUsers: 532,
@@ -466,13 +472,11 @@ useEffect(() => {
     avgBattleTime: 12,
     totalLOC: 141278,
 
-
     currentCountryTop3: [
       { name: "Revathi", score: 9821 },
       { name: "Sky", score: 9540 },
       { name: "Kunal", score: 9321 },
     ],
-
 
     previousCountryTop3: [
       { name: "Nidhi", score: 9400 },
@@ -480,13 +484,11 @@ useEffect(() => {
       { name: "Krishna", score: 9100 },
     ],
 
-
     cleanSweepTop3: [
       { name: "ShadowCoder", score: 12 },
       { name: "BugHunter", score: 10 },
       { name: "FastAlgo", score: 9 },
     ],
-
 
     legendaryTop3: [
       { name: "CodeTitan", score: 5 },
@@ -494,12 +496,10 @@ useEffect(() => {
       { name: "BinaryGod", score: 3 },
     ],
 
-
     guild: {
       current: "CodeWarriors",
       diff: 120,
     },
-
 
     languages: [
       { name: "JavaScript", value: 40 },
@@ -508,41 +508,40 @@ useEffect(() => {
       { name: "Java", value: 15 },
     ],
 
-
     topRegions: [
       { name: "India", users: 54000 },
       { name: "USA", users: 22000 },
       { name: "Germany", users: 12000 },
     ],
-
   };
 
-
   return (
-
     <div
       className="
         min-h-screen
         flex
         flex-col
         text-white
+        transition-colors
+        duration-500
       "
     >
-
       <Header2 />
-
 
       <main
         className="
           flex-grow
           py-10
+          transition-colors
+          duration-500
         "
         style={{
-          background:
-            "linear-gradient(135deg, #1e3c72 0%, #2a5298 40%, #6dd5ed 100%)",
+          // Uses your exact original gradient for light mode, and #0B1120 for dark mode
+          background: isDark
+            ? "#0B1120"
+            : "linear-gradient(135deg, #1e3c72 0%, #2a5298 40%, #6dd5ed 100%)",
         }}
       >
-
         <div
           className="
             max-w-7xl
@@ -551,13 +550,10 @@ useEffect(() => {
             space-y-10
           "
         >
-
           {/* =========================
               BADGE
           ========================= */}
-
           <div className="flex justify-center w-full">
-
             <span
               className="
                 inline-flex
@@ -577,7 +573,6 @@ useEffect(() => {
                 shadow-sm
               "
             >
-
               <span
                 className="
                   w-1.5 h-1.5
@@ -586,25 +581,18 @@ useEffect(() => {
                   animate-pulse
                 "
               />
-
               7CodeArena Live Stats 🚀
-
             </span>
-
           </div>
-
 
           {/* =========================
               STATS
           ========================= */}
-
           <StatsGrid stats={stats} />
-
 
           {/* =========================
               LEADERBOARDS
           ========================= */}
-
           <div
             className="
               grid
@@ -612,7 +600,6 @@ useEffect(() => {
               gap-6
             "
           >
-
             <ComingSoonCard
               title="🏆 Current Country Leaderboard"
               gradient="#1e3a8a, #6dd5ed"
@@ -622,7 +609,6 @@ useEffect(() => {
                 data={stats.currentCountryTop3}
               />
             </ComingSoonCard>
-
 
             <ComingSoonCard
               title="📉 Previous Country Leaderboard"
@@ -634,7 +620,6 @@ useEffect(() => {
               />
             </ComingSoonCard>
 
-
             <ComingSoonCard
               title="⚡ Clean Sweep Coders (7h)"
               gradient="#1e3a8a, #6dd5ed"
@@ -645,7 +630,6 @@ useEffect(() => {
               />
             </ComingSoonCard>
 
-
             <ComingSoonCard
               title="🏅 Legendary Achievements (24h)"
               gradient="#1e3a8a, #6dd5ed"
@@ -655,86 +639,80 @@ useEffect(() => {
                 data={stats.legendaryTop3}
               />
             </ComingSoonCard>
-
           </div>
-
 
           {/* =========================
               TOP REGIONS
           ========================= */}
-
           <ComingSoonCard
             title="🌍 Top Regions"
             gradient="#0ea5e9, #6366f1"
           >
-
             <RegionContent
               title="🌍 Top Regions"
               data={stats.topRegions}
             />
-
           </ComingSoonCard>
-
 
           {/* =========================
               MOST USED LANGUAGES
           ========================= */}
-
           <ComingSoonCard
             title="💻 Most Used Languages"
             gradient="#0f172a, #1e293b"
           >
-
             <div>
-
               <h3 className="mb-4">
                 💻 Most Used Languages
               </h3>
 
               <div className="flex justify-center">
-
                 <PieChart
                   width={450}
                   height={300}
                 >
-
                   <Pie
                     data={stats.languages}
                     dataKey="value"
-                    label={({ name, percent }) =>
-                      `${name} ${(percent * 100).toFixed(0)}%`
-                    }
+                    // Custom label ensures it stays white and visible on both backgrounds
+                    label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, name }) => {
+                      const RADIAN = Math.PI / 180;
+                      const radius = innerRadius + (outerRadius - innerRadius) * 1.4;
+                      const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                      const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                      return (
+                        <text
+                          x={x}
+                          y={y}
+                          fill="#ffffff"
+                          textAnchor={x > cx ? 'start' : 'end'}
+                          dominantBaseline="central"
+                          fontSize={12}
+                          fontWeight={500}
+                        >
+                          {`${name} ${(percent * 100).toFixed(0)}%`}
+                        </text>
+                      );
+                    }}
                   >
-
                     {stats.languages.map((_, i) => (
                       <Cell
                         key={i}
                         fill={COLORS[i]}
                       />
                     ))}
-
                   </Pie>
-
                   <Tooltip />
-
                 </PieChart>
-
               </div>
-
             </div>
-
           </ComingSoonCard>
-
         </div>
-
       </main>
 
-
       <Footer2 />
-
     </div>
   );
 };
-
 
 export default ExplorePage;

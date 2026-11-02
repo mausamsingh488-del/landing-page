@@ -379,7 +379,14 @@ const styles = {
   wrapper: {
     position: "absolute",
     inset: 0,
-    background: "#111",
+    background: "#111", // Fallback color
+    
+    // ⬇️ Direct public folder path (Aapki image filename ke hisaab se path replace karein)
+    backgroundImage: `url('/matchmaking/stage3.jpeg')`, 
+    
+    backgroundSize: "100% 100%",
+    backgroundPosition: "center",
+    backgroundRepeat: "no-repeat",
     color: "#fff",
     borderRadius: 12,
   },

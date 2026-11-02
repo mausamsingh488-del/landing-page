@@ -7,8 +7,6 @@ import HeroSection from "../../components/learningGround/landing/HeroSection";
 import ExploreSection from "../../components/learningGround/landing/ExploreSection";
 import BattleSection from "../../components/learningGround/landing/BattleSection";
 import StateAnalyticsSection from "../../components/learningGround/landing/StateAnalyticsSection";
-import DeveloperSection from "../../components/learningGround/landing/DeveloperSection";
-import MissionSection from "../../components/learningGround/landing/MissionSection";
 import BackToTop from "../../components/learningGround/landing/BackToTop";
 import LandingSEO from "../../components/learningGround/landing/LandingSEO";
 import MobileWarning from "../../components/learningGround/landing/MobileWarning";
@@ -16,29 +14,22 @@ import RecommendSection from "../../components/learningGround/landing/RecommendS
 
 import Footer from "../../components/learningGround/Footer";
 
-
 function LandingPage() {
-
-  const [showWarning, setShowWarning] = useState(true);
+  const [showWarning, setShowWarning] = useState(false);
   const navigate = useNavigate();
-  const { user, loading } = useSelector((state) => state.auth);
-
+  const { user } = useSelector((state) => state.auth);
 
   useEffect(() => {
-  const isMobileOrTablet = window.matchMedia("(max-width: 1024px)").matches;
-  const alreadyShown = localStorage.getItem(
-    "7codearena_mobile_warning_shown"
-  );
-
-  if (isMobileOrTablet && alreadyShown !== "true") {
-    setShowWarning(true);
-    localStorage.setItem(
-      "7codearena_mobile_warning_shown",
-      "true"
+    const isMobileOrTablet = window.matchMedia("(max-width: 1024px)").matches;
+    const alreadyShown = localStorage.getItem(
+      "7codearena_mobile_warning_shown"
     );
-  }
-}, []);
 
+    if (isMobileOrTablet && alreadyShown !== "true") {
+      setShowWarning(true);
+      localStorage.setItem("7codearena_mobile_warning_shown", "true");
+    }
+  }, []);
 
   // Redirect logged-in users
   useEffect(() => {
@@ -47,13 +38,10 @@ function LandingPage() {
     }
   }, [user, navigate]);
 
-
   if (user) return null;
-
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
-
       <MobileWarning
         isOpen={showWarning}
         onClose={() => setShowWarning(false)}
@@ -61,61 +49,27 @@ function LandingPage() {
 
       <LandingSEO />
 
+      {/* 🚀 Header ko sticky rakhein taaki yeh hamesha top par rahe */}
       <Header />
 
-
+      {/* 🚀 Main wrapper jismein koi extra padding ya gap nahi hoga */}
       <main className="flex-grow">
-
-        {/* HERO */}
         <HeroSection />
-
-
-        {/* EXPLORE */}
         <ExploreSection />
-
-
-        {/* BATTLE / ARENA */}
         <BattleSection />
-
-
        
 
-
-        {/* DEVELOPER */}
-        <DeveloperSection />
-
-
-        {/* MISSION */}
-        <MissionSection />
-
-         {/* =====================================================
-            INSIDE US
-            India + Community + People + Recognition
-        ====================================================== */}
-
-        <section
-          id="insideUs"
-          className="scroll-mt-[70px]"
-        >
-
-          {/* 🤝 Partners / Founder / Recognition */}
+        <section id="insideUs">
           <RecommendSection />
-
-          {/* 🇮🇳 India Pulse / State Analytics */}
-          <StateAnalyticsSection />
-
-
-          
-
         </section>
 
+        <section id="feedback">
+          <StateAnalyticsSection />
+        </section>
       </main>
 
-
       <BackToTop />
-
       <Footer />
-
     </div>
   );
 }

@@ -8,7 +8,6 @@ import { useSignupForm } from "./signup/useSignupForm";
 
 const Signup = ({
   isModal = false,
-  onClose,
 }) => {
   const form = useSignupForm();
 
@@ -33,11 +32,10 @@ const Signup = ({
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className="auth-page min-h-screen flex flex-col"
       style={{
         background:
           "linear-gradient(90deg, #fce4ec 0%, #ffffff 50%, #e0f7fa 100%)",
-
         border:
           "1px solid rgba(0,0,0,0.05)",
       }}
@@ -46,12 +44,16 @@ const Signup = ({
 
       <SignupNoticeBar />
 
+      {/* 🚀 Changed items-center to pt-6 pb-12 so the card sits cleanly below the header */}
       <main className="
         flex-grow
         flex
+        flex-col
         items-center
-        justify-center
-        p-2
+        justify-start
+        px-4
+        pt-6
+        pb-12
       ">
         <SignupCard
           isModal={false}

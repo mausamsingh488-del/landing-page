@@ -14,6 +14,8 @@ import {
 } from "../authSlice";
 
 import AdminRoomManager from "../pages/battleArena/AdminRoomManager";
+import AdminShopManager from "../pages/battleArena/AdminShopManager";
+
 import AdminBundleManager from "../pages/battleArena/AdminBundleManager";
 import AdminActionManager from "../pages/battleArena/AdminActionManager";
 import AdminAchievementManager from "../pages/battleArena/AdminAchievementManager";
@@ -38,6 +40,9 @@ import SevenProblemHome from "../pages/learningGround/7ProblemHome";
 import SolvePage from "../pages/learningGround/SolvePage";
 
 import MCQAdminPanel from "../pages/learningGround/MCQAdminPanel";
+import AdminRecommendManager from "../pages/learningGround/AdminRecommendManager";
+import AdminHelpCenterManager from "../pages/learningGround/AdminHelpCenterManager";
+
 
 import AdminCreateMCQProblem from "../components/learningGround/AdminCreateMCQProblem";
 import AdminUpdateMCQProblem from "../components/learningGround/AdminUpdateMCQProblem";
@@ -77,6 +82,9 @@ import JoinTeam from "../pages/learningGround/JoinTeam";
 import BugBounty from "../components/learningGround/BugBounty";
 import Terms from "../components/learningGround/Terms";
 import PrivacyPolicy from "../components/learningGround/PrivacyPolicy";
+import RefundPolicy from "../components/learningGround/RefundPolicy";
+import CookiePolicy from "../components/learningGround/CookiePolicy";
+
 import Students from "../components/learningGround/Students";
 import PageNotFound from "../components/learningGround/PageNotFound";
 
@@ -85,6 +93,8 @@ import HelpCategory from "../components/learningGround/HelpCategory";
 import HelpArticlePage from "../components/learningGround/HelpArticlePage";
 
 import AdminCourseManager from "../pages/learningGround/AdminCourseManager";
+import SuperAdminManager from "../pages/learningGround/SuperAdminManager";
+
 
 // --- OAuth ---
 import OAuthCallback from "../pages/auth/OAuthCallback";
@@ -185,6 +195,16 @@ export default function AppRoutes({ location }) {
       <Route
         path="/privacy/policy"
         element={<PrivacyPolicy />}
+      />
+
+      <Route
+        path="/refund/policy"
+        element={<RefundPolicy />}
+      />
+
+      <Route
+        path="/cookie/policy"
+        element={<CookiePolicy />}
       />
 
       <Route
@@ -432,6 +452,11 @@ export default function AppRoutes({ location }) {
       />
 
       <Route
+        path="/admin/shop"
+        element={<AdminShopManager />}
+      />
+
+      <Route
         path="/admin/bundles"
         element={<AdminBundleManager />}
       />
@@ -449,6 +474,11 @@ export default function AppRoutes({ location }) {
       <Route
         path="/admin/courses"
         element={<AdminCourseManager />}
+      />
+
+      <Route
+        path="/admin/super-admin"
+        element={<SuperAdminManager />}
       />
 
       {/* MCQ admin */}
@@ -475,6 +505,18 @@ export default function AppRoutes({ location }) {
       <Route
         path="/admin/delete/mcqProblem"
         element={<AdminDeleteMCQProblem />}
+      />
+
+      {/* Recommend admin */}
+      <Route
+        path="/admin/recommend"
+        element={<AdminRecommendManager />}
+      />
+
+      {/* Help Center admin */}
+      <Route
+        path="/admin/help/center"
+        element={<AdminHelpCenterManager />}
       />
 
 

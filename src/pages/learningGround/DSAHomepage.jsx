@@ -457,8 +457,7 @@ function Homepage() {
     ================================= */}
     <div className="relative">
 
-      {/* Actual Homepage Content */}
-      <div className="blur-[5px] opacity-60 pointer-events-none select-none">
+      
         <main className="max-w-[1400px] mx-auto px-4 py-6 flex gap-6">
 
           <div className="flex-1 min-w-0">
@@ -495,99 +494,9 @@ function Homepage() {
           </div>
 
         </main>
-      </div>
+      
 
-      {/* ================================
-          COMING SOON OVERLAY
-      ================================= */}
-      <div
-        className="
-          absolute inset-0
-          z-30
-          flex items-center justify-center
-          bg-white/20
-          backdrop-blur-[2px]
-        "
-      >
-        <div
-          className="
-            flex flex-col items-center justify-center
-            px-8 py-6
-            rounded-2xl
-            bg-white/85
-            border border-white/60
-            shadow-2xl
-            backdrop-blur-xl
-            text-center
-            mx-4
-          "
-        >
-
-          {/* Icon */}
-          <div
-            className="
-              w-16 h-16
-              rounded-full
-              flex items-center justify-center
-              bg-gradient-to-br from-blue-500 to-indigo-600
-              shadow-lg shadow-blue-500/30
-              mb-4
-            "
-          >
-            <span className="text-3xl">
-              🚀
-            </span>
-          </div>
-
-          {/* Heading */}
-          <h2
-            className="
-              text-2xl md:text-3xl
-              font-bold
-              text-gray-800
-              tracking-tight
-            "
-          >
-            Coming Soon
-          </h2>
-
-          {/* Description */}
-          <p
-            className="
-              mt-2
-              max-w-md
-              text-sm md:text-base
-              text-gray-500
-              leading-relaxed
-            "
-          >
-            Our DSA Learning Ground is under development.
-            Get ready to practice, solve problems and build
-            your coding journey.
-          </p>
-
-          {/* Status */}
-          <div
-            className="
-              mt-5
-              inline-flex items-center gap-2
-              px-4 py-2
-              rounded-full
-              bg-blue-50
-              border border-blue-100
-              text-blue-600
-              text-xs
-              font-semibold
-              uppercase
-              tracking-wider
-            "
-          >
-            <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-            Under Development
-          </div>
-
-        </div>
-      </div>
+      
 
     </div>
 

@@ -2,23 +2,14 @@ import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useGame } from "../../context/GameContext";
-import VoucherDetailOverlay from "./VoucherDetailOverlay"; // Import here
+import VoucherDetailOverlay from "./VoucherDetailOverlay"; 
+import axiosClient from "../../utils/axiosClient";
 
 const voucherTypes = [
   { name: "Spark", color: "#3b82f6", price: 10, img: "/blueVoucher2.webp" },
   { name: "Ignition", color: "rgb(241, 72, 72)", price: 20, img: "/redVoucher2.webp" },
   { name: "Wildfire", color: "#aafa15", price: 25, img: "/greenVoucher2.webp" },
   { name: "Supernova", color: "#ef44d8", price: 35, img: "/cosmicVoucher2.webp" },
-];
-
-const packs = [
-  { tag: "BEST DEAL", amount: 100 },
-  { tag: "POPULAR", amount: 60 },
-  { amount: 40 },
-  { amount: 30 },
-  { amount: 20 },
-  { amount: 10 },
-  { amount: 5 },
 ];
 
 /* --- REUSABLE DROPDOWN (For the list) --- */
@@ -66,12 +57,35 @@ function VoucherDropdown({ selected, onChange }) {
 
 export default function VoucherShop() {
   const { closeOverlay } = useGame();
-  const [selectedTypes, setSelectedTypes] = useState(packs.map(() => voucherTypes[0]));
+  const [packs, setPacks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedTypes, setSelectedTypes] = useState([]);
   const [activeDetailIndex, setActiveDetailIndex] = useState(null);
+
+  // --- FETCH VOUCHER CATALOG FROM BACKEND ---
+  useEffect(() => {
+    const fetchVoucherCatalog = async () => {
+      try {
+        const res = await axiosClient.get("/shop/catalog/voucher");
+        if (res.data && res.data.success) {
+          const fetchedPacks = res.data.data || res.data.items || [];
+          setPacks(fetchedPacks);
+          // Initialize selected voucher type for each pack row
+          setSelectedTypes(fetchedPacks.map(() => voucherTypes[0]));
+        }
+      } catch (err) {
+        console.error("Failed to fetch voucher shop items:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchVoucherCatalog();
+  }, []);
 
   const handleChange = (index, typeName) => {
     const updated = [...selectedTypes];
-    updated[index] = voucherTypes.find(v => v.name === typeName);
+    updated[index] = voucherTypes.find(v => v.name === typeName) || voucherTypes[0];
     setSelectedTypes(updated);
   };
 
@@ -83,43 +97,59 @@ export default function VoucherShop() {
       </div>
 
       <div style={styles.container}>
-        {packs.map((p, i) => {
-          const selected = selectedTypes[i];
-          const totalAmount = p.amount * selected.price;
+        {loading ? (
+          <div style={{ color: "#aaa", textAlign: "center", alignSelf: "center", fontWeight: 700 }}>
+            Loading Vouchers...
+          </div>
+        ) : packs.length === 0 ? (
+          <div style={{ color: "#aaa", textAlign: "center", alignSelf: "center", fontWeight: 700 }}>
+            No voucher packs available right now.
+          </div>
+        ) : (
+          packs.map((p, i) => {
+            const selected = selectedTypes[i] || voucherTypes[0];
+            const qty = p.quantity || 1;
+            const unitPrice = p.price?.amount || selected.price;
+            const totalAmount = qty * unitPrice;
 
-          return (
-            <div key={i} style={styles.rowWrapper}>
-              {p.tag && <div style={styles.tag}>{p.tag}</div>}
-              <div style={{ ...styles.row, ...(p.tag ? styles.activeBg : styles.inactiveBg) }}>
-                <motion.img 
-                  whileHover={{ scale: 1.1 }}
-                  src={selected.img} 
-                  style={styles.heroImg}
-                  onClick={() => setActiveDetailIndex(i)} 
-                />
-                <VoucherDropdown selected={selected} onChange={(val) => handleChange(i, val)} />
-                <div style={styles.rightSection}>
-                  <div style={styles.calcText}>
-                    <span style={{ color: "#fff" }}>{p.amount}</span> 
-                    <span style={{ color: "#777", margin: "0 4px" }}>×</span> 
-                    <span style={{ color: selected.color }}>₹{selected.price}</span>
-                  </div>
-                  <div style={styles.buyGroup}>
-                    <div style={styles.totalPrice}>₹{totalAmount}</div>
-                    <button style={styles.buyBtn} onClick={() => setActiveDetailIndex(i)}>BUY</button>
+            return (
+              <div key={p._id || i} style={styles.rowWrapper}>
+                {p.tag && <div style={styles.tag}>{p.tag}</div>}
+                <div style={{ ...styles.row, ...(p.tag ? styles.activeBg : styles.inactiveBg) }}>
+                  <motion.img 
+                    whileHover={{ scale: 1.1 }}
+                    src={selected.img} 
+                    style={styles.heroImg}
+                    onClick={() => setActiveDetailIndex(i)} 
+                  />
+                  <VoucherDropdown selected={selected} onChange={(val) => handleChange(i, val)} />
+                  <div style={styles.rightSection}>
+                    <div style={styles.calcText}>
+                      <span style={{ color: "#fff" }}>{qty}</span> 
+                      <span style={{ color: "#777", margin: "0 4px" }}>×</span> 
+                      <span style={{ color: selected.color }}>
+                        {p.price?.currency === "INR" ? "₹" : "$"}{unitPrice}
+                      </span>
+                    </div>
+                    <div style={styles.buyGroup}>
+                      <div style={styles.totalPrice}>
+                        {p.price?.currency === "INR" ? "₹" : "$"}{totalAmount}
+                      </div>
+                      <button style={styles.buyBtn} onClick={() => setActiveDetailIndex(i)}>BUY</button>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
 
       <AnimatePresence>
-        {activeDetailIndex !== null && (
+        {activeDetailIndex !== null && packs[activeDetailIndex] && (
           <VoucherDetailOverlay 
             pack={packs[activeDetailIndex]}
-            selectedType={selectedTypes[activeDetailIndex]}
+            selectedType={selectedTypes[activeDetailIndex] || voucherTypes[0]}
             onTypeChange={(val) => handleChange(activeDetailIndex, val)}
             onClose={() => setActiveDetailIndex(null)}
             voucherTypes={voucherTypes}
@@ -131,6 +161,7 @@ export default function VoucherShop() {
   );
 }
 
+// Exact original styles object
 const styles = {
   fullOverlay: { position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, borderRadius: "12px" },
   bigHeroImg: { width: 140, height: 140, objectFit: "contain", filter: "drop-shadow(0 15px 30px rgba(0,0,0,0.6))", zIndex: 1, cursor: "pointer" },

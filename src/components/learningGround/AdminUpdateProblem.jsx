@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useEffect, useState, useMemo } from 'react';
+import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import axiosClient from '../../utils/axiosClient';
@@ -8,110 +8,231 @@ import { useNavigate, useParams } from 'react-router';
 import Header from './Header';
 import Footer from './Footer';
 
+// ─── CONDITIONAL ZOD SCHEMA ──────────────────────────────────────────────────
 const problemSchema = z.object({
+  problemNumber: z.number().optional(),
   title: z.string().min(1, 'Title is required'),
   description: z.string().min(1, 'Description is required'),
-
   difficulty: z.enum(['Basic', 'Easy', 'Medium', 'Hard']),
-
-  tags: z.enum([
-    'Basic',
-    'Arrays',
-    'Sliding Window & Two Pointer',
-    'Strings',
-    '2D Arrays(Matrix)',
-    'Searching & Sorting',
-    'Backtracking',
-    'Linked List',
-    'Double Linked List',
-    'Stacks',
-    'Queues',
-    'Stacks & Queues',
-    'Recursion',
-    'Greedy',
-    'Tree',
-    'Binary Trees',
-    'Binary Search Trees(BST)',
-    'Heaps',
-    'Hashing',
-    'Heaps & Hashing',
-    'Graphs',
-    'Tries',
-    'DP',
-    'Bit Manipulation',
-    'Segment Trees'
-  ]),
-
-  companies: z.array(
-  z.enum([
-    'Accenture','Accolite','Adobe','Agoda','Airbnb','Alibaba','Amazon',
-    'American Express','Anduril','Apple','Arcesium','Arista Networks',
-    'Autodesk','Axon','BlackRock','Bloomberg','Booking.com','ByteDance',
-    'Capital One','Cisco','Citadel','Coinbase','Coupang','Databricks',
-    'Deloitte','Directi','DocuSign','DoorDash','Dropbox','Dunzo','eBay',
-    'EPAM Systems','Expedia','Facebook','Flipkart','Goldman Sachs','Google',
-    'Grab','Hudson River Trading','Huawei','IBM','Infosys','Intuit',
-    'Jane Street','JPMorgan Chase','LinkedIn','Lyft','MakeMyTrip',
-    'MathWorks','Media.net','Meta','Microsoft','MongoDB','Morgan Stanley',
-    'Moonfrog Labs','Netflix','Nvidia','Nutanix','Ola Cabs','OpenAI',
-    'Oracle','Optiver','OYO Rooms','Palantir','Palo Alto Networks',
-    'PayPal','Paytm','PhonePe','Pinterest','Pubmatic','Qualcomm','Quikr',
-    'Reddit','Rippling','Robinhood','Roku','Rubrik','Salesforce','Samsung',
-    'Sapient','ServiceNow','Snap','Snapdeal','Snowflake','SoFi','Spotify',
-    'Squarepoint Capital','Stripe','Swiggy','Tata Consultancy Services',
-    'Tencent','Tesla','TikTok','Times Internet','Twilio','Two Sigma',
-    'Uber','Visa','Walmart Labs','Wayfair','Waymo','Wells Fargo','X',
-    'Yahoo','Yandex','Yelp','Zoho','Zomato'
-  ])
-).optional(),
-
+  tags: z.array(z.string()).min(1, 'At least one tag is required'),
+  companies: z.array(z.string()).optional(),
   stage: z.number().min(1).max(25),
+  points: z.number().min(10).max(40),
 
-  // 🔥 FEATURE
+  // Battle Arena Controls
+  isBattleReady: z.boolean().default(true),
+  battleTimeAllocation: z.number().min(60, 'Minimum 60 seconds'),
+  allowedLanguages: z.array(z.string()).min(1, 'Select at least one language'),
+
+  // Execution Limits
+  timeLimit: z.number().min(100).max(10000),
+  memoryLimit: z.number().min(16).max(1024),
+
+  // Judge Configuration
+  judgeConfig: z.object({
+    comparator: z.enum(['exact', 'token', 'float', 'custom_checker']),
+    floatPrecision: z.number().optional()
+  }),
+
+  // Test Case Weighting
+  testCasesWeight: z.object({
+    visibleTestWeight: z.number().min(0).max(100),
+    hiddenTestWeight: z.number().min(0).max(100)
+  }),
+
+  status: z.enum(['draft', 'in_review', 'published', 'archived']),
   isFeatured: z.boolean().optional(),
- constraints: z.string().optional(),
-timeComplexity: z.string().optional(),
-spaceComplexity: z.string().optional(),
+  largeTestCasesUrl: z.string().url().optional().or(z.literal('')),
+
+  why: z.object({
+    description: z.string().optional()
+  }).optional(),
+
+  hints: z.array(z.string()).optional(),
+  interviewRelevance: z.string().optional(),
+  similarProblems: z.array(z.string()).optional(),
+  constraints: z.string().optional(),
+
+  timeComplexity: z.enum([
+    'O(1)', 'O(log n)', 'O(√n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2ⁿ)', 'O(n!)'
+  ]).optional().or(z.literal('')),
+
+  spaceComplexity: z.enum([
+    'O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(2ⁿ)', 'O(n!)'
+  ]).optional().or(z.literal('')),
 
   visibleTestCases: z.array(
     z.object({
-      input: z.string().min(1),
-      output: z.string().min(1),
-      explanation: z.string().min(1)
+      input: z.string(),
+      output: z.string(),
+      explanation: z.string().optional()
     })
-  ).min(1),
+  ).default([]),
 
   hiddenTestCases: z.array(
     z.object({
-      input: z.string().min(1),
-      output: z.string().min(1)
+      input: z.string(),
+      output: z.string()
     })
-  ).min(1),
+  ).default([]),
 
   startCode: z.array(
     z.object({
       language: z.string(),
-      initialCode: z.string().min(1)
+      initialCode: z.string().default('')
     })
-  ).length(2),
+  ).default([]),
 
-  why: z.object({
-  description: z.string().optional()
-}).optional(),
-
-hints: z.array(z.string()).optional(),
-
-interviewRelevance: z.string().optional(),
-
-similarProblems: z.array(z.string()).optional(),
+  driverCode: z.array(
+    z.object({
+      language: z.string(),
+      prefixCode: z.string().optional(),
+      suffixCode: z.string().optional()
+    })
+  ).optional(),
 
   referenceSolution: z.array(
     z.object({
       language: z.string(),
-      completeCode: z.string().min(1)
+      completeCode: z.string().default('')
     })
-  ).length(2),
+  ).default([])
+}).superRefine((data, ctx) => {
+  // 🔥 Strict Judge0 requirement only when published
+  if (data.status === 'published') {
+    if (!data.visibleTestCases || data.visibleTestCases.length === 0 || !data.visibleTestCases[0].input || !data.visibleTestCases[0].output) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['visibleTestCases'],
+        message: 'At least one valid visible test case is required to publish.'
+      });
+    }
+
+    if (!data.hiddenTestCases || data.hiddenTestCases.length === 0 || !data.hiddenTestCases[0].input || !data.hiddenTestCases[0].output) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['hiddenTestCases'],
+        message: 'At least one valid hidden test case is required to publish.'
+      });
+    }
+
+    if (!data.referenceSolution || data.referenceSolution.length === 0 || !data.referenceSolution.some(s => s.completeCode?.trim())) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['referenceSolution'],
+        message: 'Reference solution is required to validate against Judge0.'
+      });
+    }
+  }
 });
+
+const TAG_OPTIONS = [
+  'Basic', 'Arrays', 'Sliding Window & Two Pointer', 'Strings', '2D Arrays(Matrix)',
+  'Searching & Sorting', 'Backtracking', 'Linked List', 'Double Linked List',
+  'Stacks', 'Queues', 'Stacks & Queues', 'Recursion', 'Greedy', 'Tree',
+  'Binary Trees', 'Binary Search Trees(BST)', 'Heaps', 'Hashing',
+  'Heaps & Hashing', 'Graphs', 'Tries', 'DP', 'Bit Manipulation', 'Segment Trees'
+];
+
+const COMPANY_OPTIONS = [
+  'Accenture', 'Adobe', 'Amazon', 'Apple', 'Atlassian', 'Bloomberg', 'Cisco',
+  'Flipkart', 'Goldman Sachs', 'Google', 'IBM', 'Intuit', 'JPMorgan Chase',
+  'LinkedIn', 'Meta', 'Microsoft', 'Netflix', 'Nvidia', 'Oracle', 'PayPal',
+  'Salesforce', 'Stripe', 'Uber', 'Walmart Labs'
+];
+
+// ─── REUSABLE BADGE MULTI-SELECT PICKER ──────────────────────────────────────
+const MultiSelectPicker = ({ label, options, selected = [], onChange, placeholder, badgeColor = 'bg-purple-600/30 text-purple-200 border-purple-400/40' }) => {
+  const [search, setSearch] = useState('');
+
+  const filteredOptions = useMemo(() => {
+    return options.filter((opt) =>
+      opt.toLowerCase().includes(search.toLowerCase().trim())
+    );
+  }, [options, search]);
+
+  const toggleOption = (opt) => {
+    if (selected.includes(opt)) {
+      onChange(selected.filter((item) => item !== opt));
+    } else {
+      onChange([...selected, opt]);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-between items-center">
+        <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+          {label} ({selected.length} selected)
+        </label>
+        {selected.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="text-[11px] text-red-400 hover:text-red-300 underline"
+          >
+            Clear all
+          </button>
+        )}
+      </div>
+
+      <div className="min-h-[42px] p-2 bg-slate-900/80 border border-white/10 rounded-xl flex flex-wrap gap-1.5 items-center">
+        {selected.length === 0 ? (
+          <span className="text-xs text-slate-500 italic pl-1">No items selected yet...</span>
+        ) : (
+          selected.map((item) => (
+            <span
+              key={item}
+              className={`badge badge-sm border px-2.5 py-3 gap-1.5 font-medium rounded-lg text-xs ${badgeColor}`}
+            >
+              {item}
+              <button
+                type="button"
+                onClick={() => toggleOption(item)}
+                className="hover:text-white font-bold ml-1"
+              >
+                ✕
+              </button>
+            </span>
+          ))
+        )}
+      </div>
+
+      <input
+        type="text"
+        placeholder={placeholder}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="input input-sm bg-white/5 border-white/10 text-white w-full placeholder-slate-500 text-xs rounded-lg"
+      />
+
+      <div className="max-h-36 overflow-y-auto bg-slate-900/90 border border-white/10 rounded-xl p-2 flex flex-wrap gap-1.5 custom-scrollbar">
+        {filteredOptions.length === 0 ? (
+          <span className="text-xs text-slate-500 py-2 px-1">No matching options</span>
+        ) : (
+          filteredOptions.map((opt) => {
+            const isSelected = selected.includes(opt);
+            return (
+              <button
+                type="button"
+                key={opt}
+                onClick={() => toggleOption(opt)}
+                className={`text-xs px-2.5 py-1 rounded-md border transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-purple-600 border-purple-500 text-white font-semibold shadow-md'
+                    : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/15'
+                }`}
+              >
+                {isSelected ? '✓ ' : '+ '}
+                {opt}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
 
 function AdminUpdateProblem() {
   const { problemId } = useParams();
@@ -129,601 +250,683 @@ function AdminUpdateProblem() {
   } = useForm({
     resolver: zodResolver(problemSchema),
     defaultValues: {
+      problemNumber: undefined,
       title: '',
       description: '',
       difficulty: 'Easy',
-      tags: 'Arrays',
+      tags: ['Arrays'],
       companies: [],
       stage: 1,
-
-      why: { description: '' },
-hints: [''],
-similarProblems: [''],
-interviewRelevance: '',
-
+      points: 10,
+      isBattleReady: true,
+      battleTimeAllocation: 900,
+      allowedLanguages: ['cpp', 'java', 'python', 'javascript'],
+      timeLimit: 1000,
+      memoryLimit: 256,
+      judgeConfig: {
+        comparator: 'exact',
+        floatPrecision: 0.000001
+      },
+      testCasesWeight: {
+        visibleTestWeight: 20,
+        hiddenTestWeight: 80
+      },
+      status: 'published',
       isFeatured: false,
+      largeTestCasesUrl: '',
+      why: { description: '' },
+      hints: [''],
+      similarProblems: [''],
+      interviewRelevance: '',
       constraints: '',
-timeComplexity: '',
-spaceComplexity: '',
-     
-
+      timeComplexity: 'O(n)',
+      spaceComplexity: 'O(n)',
       visibleTestCases: [{ input: '', output: '', explanation: '' }],
       hiddenTestCases: [{ input: '', output: '' }],
-
       startCode: [
         { language: 'C++', initialCode: '' },
-        { language: 'Java', initialCode: '' },
+        { language: 'Java', initialCode: '' }
+      ],
+      driverCode: [
+        { language: 'C++', prefixCode: '', suffixCode: '' },
+        { language: 'Java', prefixCode: '', suffixCode: '' }
       ],
       referenceSolution: [
         { language: 'C++', completeCode: '' },
-        { language: 'Java', completeCode: '' },
+        { language: 'Java', completeCode: '' }
       ]
     }
   });
 
+  const selectedComparator = watch('judgeConfig.comparator');
+  const selectedStatus = watch('status');
 
   const {
-  fields: visibleFields,
-  append: appendVisible,
-  remove: removeVisible,
-  replace: replaceVisible
-} = useFieldArray({ control, name: 'visibleTestCases' });
+    fields: visibleFields,
+    append: appendVisible,
+    remove: removeVisible,
+    replace: replaceVisible
+  } = useFieldArray({ control, name: 'visibleTestCases' });
 
-const {
-  fields: hiddenFields,
-  append: appendHidden,
-  remove: removeHidden,
-  replace: replaceHidden
-} = useFieldArray({ control, name: 'hiddenTestCases' });
+  const {
+    fields: hiddenFields,
+    append: appendHidden,
+    remove: removeHidden,
+    replace: replaceHidden
+  } = useFieldArray({ control, name: 'hiddenTestCases' });
 
-  const { fields: startCodeFields } =
-    useFieldArray({ control, name: 'startCode' });
+  const { fields: startCodeFields } = useFieldArray({ control, name: 'startCode' });
 
-   const {
-  fields: hintFields,
-  append: appendHint,
-  remove: removeHint,
-  replace: replaceHint
-} = useFieldArray({
-  control,
-  name: "hints"
-});
+  const {
+    fields: hintFields,
+    append: appendHint,
+    remove: removeHint,
+    replace: replaceHint
+  } = useFieldArray({ control, name: 'hints' });
 
-const {
-  fields: similarFields,
-  append: appendSimilar,
-  remove: removeSimilar,
-  replace: replaceSimilar
-} = useFieldArray({
-  control,
-  name: "similarProblems"
-});
+  const {
+    fields: similarFields,
+    append: appendSimilar,
+    remove: removeSimilar,
+    replace: replaceSimilar
+  } = useFieldArray({ control, name: 'similarProblems' });
 
-  // 🔥 FETCH DATA
+  // ─── FETCH & REPOPULATE DATA ──────────────────────────────────────────────
   useEffect(() => {
-  const fetchProblem = async () => {
+    const fetchProblem = async () => {
+      try {
+        const res = await axiosClient.get(`/problem/admin/${problemId}`);
+        const p = res.data.problem;
+
+        reset({
+          problemNumber: p.problemNumber,
+          title: p.title || '',
+          description: p.description || '',
+          difficulty: p.difficulty || 'Easy',
+          tags: Array.isArray(p.tags) && p.tags.length > 0 ? p.tags : ['Arrays'],
+          companies: p.companies || [],
+          stage: p.stage || 1,
+          points: p.points || 10,
+          isBattleReady: p.isBattleReady ?? true,
+          battleTimeAllocation: p.battleTimeAllocation || 900,
+          allowedLanguages: p.allowedLanguages || ['cpp', 'java', 'python', 'javascript'],
+          timeLimit: p.timeLimit || 1000,
+          memoryLimit: p.memoryLimit || 256,
+          judgeConfig: {
+            comparator: p.judgeConfig?.comparator || 'exact',
+            floatPrecision: p.judgeConfig?.floatPrecision ?? 0.000001
+          },
+          testCasesWeight: {
+            visibleTestWeight: p.testCasesWeight?.visibleTestWeight ?? 20,
+            hiddenTestWeight: p.testCasesWeight?.hiddenTestWeight ?? 80
+          },
+          status: p.status || 'published',
+          isFeatured: p.isFeatured || false,
+          largeTestCasesUrl: p.largeTestCasesUrl || '',
+          constraints: p.constraints || '',
+          timeComplexity: p.timeComplexity || 'O(n)',
+          spaceComplexity: p.spaceComplexity || 'O(n)',
+          why: { description: p.why?.description || '' },
+          interviewRelevance: p.interviewRelevance || '',
+          startCode: p.startCode?.length
+            ? p.startCode
+            : [
+                { language: 'C++', initialCode: '' },
+                { language: 'Java', initialCode: '' }
+              ],
+          driverCode: p.driverCode?.length
+            ? p.driverCode
+            : [
+                { language: 'C++', prefixCode: '', suffixCode: '' },
+                { language: 'Java', prefixCode: '', suffixCode: '' }
+              ],
+          referenceSolution: p.referenceSolution?.length
+            ? p.referenceSolution
+            : [
+                { language: 'C++', completeCode: '' },
+                { language: 'Java', completeCode: '' }
+              ]
+        });
+
+        replaceVisible(p.visibleTestCases?.length ? p.visibleTestCases : [{ input: '', output: '', explanation: '' }]);
+        replaceHidden(p.hiddenTestCases?.length ? p.hiddenTestCases : [{ input: '', output: '' }]);
+        replaceHint(p.hints?.length ? p.hints : ['']);
+        replaceSimilar(p.similarProblems?.length ? p.similarProblems : ['']);
+
+        setIsLoading(false);
+      } catch (error) {
+        console.error('Fetch problem for admin failed:', error);
+        alert('Failed to load problem data');
+      }
+    };
+
+    fetchProblem();
+  }, [problemId, reset, replaceVisible, replaceHidden, replaceHint, replaceSimilar]);
+
+  // ─── SUBMIT UPDATE ─────────────────────────────────────────────────────────
+  const onSubmit = async (formData) => {
     try {
-      const res = await axiosClient.get(`/problem/admin/${problemId}`);
+      setSubmitting(true);
+      const payload = {
+        ...formData,
+        problemNumber: formData.problemNumber ? Number(formData.problemNumber) : undefined,
+        hints: (formData.hints || []).filter((h) => h && h.trim() !== ''),
+        similarProblems: (formData.similarProblems || []).filter((id) => id && id.trim() !== ''),
+        largeTestCasesUrl: formData.largeTestCasesUrl?.trim() || null
+      };
 
-const problem = res.data.problem;
-
-      // ✅ reset normal fields
-      reset({
-  title: problem.title || '',
-  description: problem.description || '',
-  difficulty: problem.difficulty || 'Easy',
-  tags: problem.tags?.[0] || 'Arrays',
-  companies: problem.companies || [],
-  stage: problem.stage || 1,
-  isFeatured: problem.isFeatured || false,
-  constraints: problem.constraints ?? '',
-  timeComplexity: problem.timeComplexity ?? '',
-  spaceComplexity: problem.spaceComplexity ?? '',
-  
-  why: { description: problem.why?.description || '' },
-  interviewRelevance: problem.interviewRelevance || '',
-
-  startCode:
-    problem.startCode?.length === 2
-      ? problem.startCode
-      : [
-          { language: 'C++', initialCode: '' },
-          { language: 'Java', initialCode: '' }
-        ],
-
-  referenceSolution:
-    problem.referenceSolution?.length === 2
-      ? problem.referenceSolution
-      : [
-          { language: 'C++', completeCode: '' },
-          { language: 'Java', completeCode: '' }
-        ]
-});
-
-      // 🔥 THIS IS THE REAL FIX
-      replaceVisible(problem.visibleTestCases || []);
-      replaceHidden(problem.hiddenTestCases || []);
-
-      replaceHint(
-  problem.hints?.length
-    ? problem.hints.map(h => h)
-    : ['']
-);
-
-replaceSimilar(
-  problem.similarProblems?.length
-    ? problem.similarProblems.map(p => p)
-    : ['']
-);
-
-      setIsLoading(false);
+      const res = await axiosClient.put(`/problem/update/${problemId}`, payload);
+      alert(res.data?.message || 'Problem updated successfully!');
+      navigate(-1);
     } catch (error) {
-      console.error(error);
-      alert('Failed to fetch problem');
+      alert(`Update Error: ${error.response?.data?.message || error.message}`);
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  fetchProblem();
-}, [problemId]);
-
-  // 🔥 SUBMIT
-  const onSubmit = async (formData) => {
-  try {
-    setSubmitting(true);
-    const payload = {
-    ...formData,
-    companies: formData.companies || [],
-
-    hints: formData.hints?.map(h => h.trim()).filter(Boolean) || [],
-similarProblems: formData.similarProblems?.filter(Boolean) || []
-  };
-
-    await axiosClient.put(`/problem/update/${problemId}`, payload);
-
-    alert('Problem updated successfully!');
-  } catch (error) {
-    const message =
-      error?.response?.data?.message ||
-      error?.message ||
-      'Something went wrong';
-
-    alert(message);
-  } finally {
-    setSubmitting(false);
-  }
-};
-
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center h-screen text-xl font-bold">
-        Loading Problem...
+      <div className="flex justify-center items-center h-screen bg-slate-950 text-purple-400">
+        <span className="loading loading-spinner loading-lg"></span>
       </div>
     );
   }
 
   return (
-  <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+      <Header />
 
-    {/* 🔹 HEADER */}
-    <Header />
-
-    {/* 🔹 MAIN */}
-    <div className="flex-1 bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white">
-
-      <div className="container mx-auto p-6">
-
-        {/* HEADER */}
-        <div className="flex justify-between mb-6 items-center">
-          <h1 className="text-3xl font-bold">Update Problem</h1>
-          <button
-            onClick={() => navigate(-1)}
-            className="btn btn-sm bg-white/10 text-white border border-white/20 hover:bg-white/20"
-          >
-            Back
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-
-        {/* 🔹 BASIC INFO */}
-        <div className="card bg-white/10 backdrop-blur-lg border border-white/20 shadow-xl p-6">
-  <h2 className="text-xl font-semibold mb-4 text-purple-300">Basic Information</h2>
-
-  <input {...register('title')} placeholder="Title"
-    className="input bg-white/10 border-white/20 text-white placeholder-gray-300 w-full mb-3" />
-  {errors.title && <p className="text-red-400">{errors.title.message}</p>}
-
-  <textarea {...register('description')} placeholder="Description"
-    className="textarea bg-white/10 border-white/20 text-white placeholder-gray-300 w-full mb-3" />
-  {errors.description && <p className="text-red-400">{errors.description.message}</p>}
-
-  <div className="flex gap-4 items-center">
-
-    {/* Difficulty */}
-    <select {...register('difficulty')}
-      className="select cursor-pointer bg-white/10 border-white/20 text-white w-1/3">
-      {['Basic', 'Easy', 'Medium', 'Hard'].map(level => (
-        <option key={level} value={level}>{level}</option>
-      ))}
-    </select>
-
-    {/* Tags */}
-    <select {...register('tags')}
-      className="select cursor-pointer bg-white/10 border-white/20 text-white w-1/3">
-      {[
-        'Basic','Arrays','Sliding Window & Two Pointer','Strings','2D Arrays(Matrix)',
-        'Searching & Sorting','Backtracking','Linked List','Double Linked List',
-        'Stacks','Queues','Stacks & Queues','Recursion','Greedy','Tree',
-        'Binary Trees','Binary Search Trees(BST)','Heaps','Hashing',
-        'Heaps & Hashing','Graphs','Tries','DP','Bit Manipulation','Segment Trees'
-      ].map(tag => (
-        <option key={tag} value={tag}>{tag}</option>
-      ))}
-    </select>
-
-    {/* Companies */}
-<select
-  multiple
-  {...register('companies')}
-  className="select cursor-pointer bg-white/10 border-white/20 text-white w-1/3 h-28"
->
-  {[
-    'Accenture','Accolite','Adobe','Agoda','Airbnb','Alibaba','Amazon',
-    'American Express','Anduril','Apple','Arcesium','Arista Networks',
-    'Autodesk','Axon','BlackRock','Bloomberg','Booking.com','ByteDance',
-    'Capital One','Cisco','Citadel','Coinbase','Coupang','Databricks',
-    'Deloitte','Directi','DocuSign','DoorDash','Dropbox','Dunzo','eBay',
-    'EPAM Systems','Expedia','Facebook','Flipkart','Goldman Sachs','Google',
-    'Grab','Hudson River Trading','Huawei','IBM','Infosys','Intuit',
-    'Jane Street','JPMorgan Chase','LinkedIn','Lyft','MakeMyTrip',
-    'MathWorks','Media.net','Meta','Microsoft','MongoDB','Morgan Stanley',
-    'Moonfrog Labs','Netflix','Nvidia','Nutanix','Ola Cabs','OpenAI',
-    'Oracle','Optiver','OYO Rooms','Palantir','Palo Alto Networks',
-    'PayPal','Paytm','PhonePe','Pinterest','Pubmatic','Qualcomm','Quikr',
-    'Reddit','Rippling','Robinhood','Roku','Rubrik','Salesforce','Samsung',
-    'Sapient','ServiceNow','Snap','Snapdeal','Snowflake','SoFi','Spotify',
-    'Squarepoint Capital','Stripe','Swiggy','Tata Consultancy Services',
-    'Tencent','Tesla','TikTok','Times Internet','Twilio','Two Sigma',
-    'Uber','Visa','Walmart Labs','Wayfair','Waymo','Wells Fargo','X',
-    'Yahoo','Yandex','Yelp','Zoho','Zomato'
-  ].map(c => (
-    <option key={c} value={c}>{c}</option>
-  ))}
-</select>
-
-    <select {...register('stage', { valueAsNumber: true })}
-        className="select cursor-pointer bg-white/10 border-white/20 text-white">
-        {[...Array(25)].map((_, i) => (
-          <option key={i + 1} value={i + 1}>Stage {i + 1}</option>
-        ))}
-      </select>
-
-      <label className="flex items-center gap-2 px-3 py-2 bg-white/10 border border-white/20 rounded cursor-pointer whitespace-nowrap">
-        <input
-          type="checkbox"
-          {...register('isFeatured')}
-          className="checkbox checkbox-warning"
-        />
-        <span className="text-sm">⭐ Featured</span>
-      </label>
-
-  </div>
-</div>
-
-{/* 🔹 LEARNING & INSIGHTS */}
-<div className="card bg-white/10 backdrop-blur-lg border border-white/20 shadow-xl p-6">
-  <h2 className="text-xl font-semibold mb-4 text-pink-300">
-    Learning & Insights
-  </h2>
-
-  {/* WHY */}
-  <div className="mb-5">
-    <h3 className="text-sm text-gray-300 mb-2">Why (Description)</h3>
-    <textarea
-      {...register("why.description", {
-        maxLength: {
-          value: 500,
-          message: "Max 500 characters allowed"
-        },
-        setValueAs: (v) => v?.trim()
-      })}
-      placeholder="Why should user solve this problem?"
-      className="textarea bg-white/10 border border-white/20 text-white w-full"
-    />
-  </div>
-
-  {/* INTERVIEW RELEVANCE */}
-  <div className="mb-5">
-    <h3 className="text-sm text-gray-300 mb-2">Interview Relevance</h3>
-    <input
-      {...register("interviewRelevance", {
-        maxLength: {
-          value: 300,
-          message: "Max 300 characters allowed"
-        },
-        setValueAs: (v) => v?.trim()
-      })}
-      placeholder="e.g. Asked in Amazon, Google, Microsoft"
-      className="input bg-white/10 border border-white/20 text-white w-full"
-    />
-  </div>
-
-  {/* HINTS */}
-  <div className="mb-5">
-    <h3 className="text-sm text-gray-300 mb-2">Hints</h3>
-
-    {hintFields.length === 0 && (
-      <p className="text-gray-400 text-sm mb-2">No hints added yet</p>
-    )}
-
-    {hintFields.map((field, index) => (
-      <div key={field.id} className="flex gap-2 mb-2">
-        <input
-          {...register(`hints.${index}`, {
-            maxLength: {
-              value: 300,
-              message: "Max 300 characters allowed"
-            },
-            validate: (v) =>
-              v?.trim().length > 0 || "Hint cannot be empty"
-          })}
-          placeholder={`Hint ${index + 1}`}
-          className="input bg-white/10 border border-white/20 text-white w-full"
-        />
-
-        <button
-          type="button"
-          onClick={() => removeHint(index)}
-          className="text-red-400 hover:text-red-300"
-        >
-          ✕
-        </button>
-      </div>
-    ))}
-
-    <button
-      type="button"
-      onClick={() => appendHint("")}
-      className="btn btn-sm bg-white/10 border border-white/20 text-white"
-    >
-      + Add Hint
-    </button>
-  </div>
-
-  {/* SIMILAR PROBLEMS */}
-  <div>
-    <h3 className="text-sm text-gray-300 mb-2">Similar Problems (IDs)</h3>
-
-    {similarFields.length === 0 && (
-      <p className="text-gray-400 text-sm mb-2">
-        No similar problems added yet
-      </p>
-    )}
-
-    {similarFields.map((field, index) => (
-      <div key={field.id} className="flex gap-2 mb-2">
-        <input
-          {...register(`similarProblems.${index}`, {
-            pattern: {
-              value: /^[a-f\d]{24}$/i,
-              message: "Invalid MongoDB ObjectId"
-            }
-          })}
-          placeholder="Enter Problem ObjectId (24 chars)"
-          className="input bg-white/10 border border-white/20 text-white w-full"
-        />
-
-        <button
-          type="button"
-          onClick={() => removeSimilar(index)}
-          className="text-red-400 hover:text-red-300"
-        >
-          ✕
-        </button>
-      </div>
-    ))}
-
-    <button
-      type="button"
-      onClick={() => appendSimilar("")}
-      className="btn btn-sm bg-white/10 border border-white/20 text-white"
-    >
-      + Add Similar
-    </button>
-  </div>
-</div>
-
-        {/* 🔹 TEST CASES */}
-        <div className="card bg-white/10 backdrop-blur-lg border border-white/20 shadow-xl p-6">
-          <h2 className="text-lg font-semibold mb-4 text-blue-300">Test Cases</h2>
-
-          <div className="grid md:grid-cols-2 gap-6">
-
-            {/* Visible */}
+      <main className="flex-1 bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 py-10">
+        <div className="container mx-auto px-6 max-w-6xl">
+          <div className="flex justify-between items-center mb-8">
             <div>
-              <h3 className="mb-2">Visible</h3>
-              {visibleFields.map((field, index) => (
-                <div key={field.id} className="mb-3 border border-white/20 p-3 rounded relative">
-
-                  <button
-                    type="button"
-                    onClick={() => visibleFields.length > 1 && removeVisible(index)}
-                    className="absolute cursor-pointer -top-3 -right-3 z-10 bg-gradient-to-r from-red-500 to-pink-500 text-white px-2 py-1 text-xs rounded-full shadow"
-                  >
-                    ✕
-                  </button>
-
-                  <input {...register(`visibleTestCases.${index}.input`)}
-                    placeholder="Input"
-                    className="input bg-white/10 border-white/20 text-white w-full mb-1" />
-
-                  <input {...register(`visibleTestCases.${index}.output`)}
-                    placeholder="Output"
-                    className="input bg-white/10 border-white/20 text-white w-full mb-1" />
-
-                  <textarea {...register(`visibleTestCases.${index}.explanation`)}
-                    placeholder="Explanation"
-                    className="textarea bg-white/10 border-white/20 text-white w-full" />
-                </div>
-              ))}
-
-              <div className="flex justify-center mt-3">
-  <button
-    type="button"
-    onClick={() => appendVisible({ input: '', output: '', explanation: '' })}
-    className="btn btn-sm bg-white/10 border border-white/20 text-white"
-  >
-    + Add
-  </button>
-</div>
+              <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">
+                Update Arena Problem
+              </h1>
+              <p className="text-slate-400 text-sm mt-1">Editing Problem #{watch('problemNumber') || problemId}</p>
             </div>
-
-            {/* Hidden */}
-            <div>
-              <h3 className="mb-2">Hidden</h3>
-              {hiddenFields.map((field, index) => (
-                <div key={field.id} className="mb-3 border border-white/20 p-3 rounded relative">
-
-                  <button
-                    type="button"
-                    onClick={() => hiddenFields.length > 1 && removeHidden(index)}
-                    className="absolute cursor-pointer -top-3 -right-3 z-10 bg-gradient-to-r from-red-500 to-pink-500 text-white px-2 py-1 text-xs rounded-full shadow"
-                  >
-                    ✕
-                  </button>
-
-                  <input {...register(`hiddenTestCases.${index}.input`)}
-                    placeholder="Input"
-                    className="input bg-white/10 border-white/20 text-white w-full mb-1" />
-
-                  <input {...register(`hiddenTestCases.${index}.output`)}
-                    placeholder="Output"
-                    className="input bg-white/10 border-white/20 text-white w-full" />
-                </div>
-              ))}
-
-              <div className="flex justify-center mt-3">
-  <button
-    type="button"
-    onClick={() => appendHidden({ input: '', output: '' })}
-    className="btn btn-sm bg-white/10 border border-white/20 text-white"
-  >
-    + Add
-  </button>
-</div>
-            </div>
-
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="btn btn-sm bg-white/10 hover:bg-white/20 text-white border-white/20"
+            >
+              Cancel
+            </button>
           </div>
-        </div>
 
-        <div className="card bg-white/10 backdrop-blur-lg border border-white/20 shadow-xl p-6 mt-6">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+            {/* 1. BASIC INFORMATION */}
+            <section className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-xl space-y-4">
+              <h2 className="text-xl font-semibold text-purple-300">Problem Core Details</h2>
 
-  <h2 className="text-xl font-semibold mb-4 text-yellow-300">
-    Constraints & Complexity
-  </h2>
-
-  <div className="grid md:grid-cols-2 gap-6">
-
-    {/* LEFT SIDE */}
-    <div>
-      <h3 className="text-sm text-gray-300 mb-2">
-        Constraints
-      </h3>
-
-      <textarea
-        {...register('constraints')}
-        placeholder="1 ≤ N ≤ 10^5"
-        className="textarea bg-white/10 border border-white/20 text-white w-full h-40 resize-none"
-      />
-    </div>
-
-    {/* RIGHT SIDE */}
-    <div className="flex flex-col gap-4">
-
-      {/* Time Complexity */}
-      <div>
-        <h3 className="text-sm text-gray-300 mb-2">
-          Time Complexity
-        </h3>
-
-        <select
-          {...register('timeComplexity')}
-          className="select bg-white/10 border border-white/20 text-white w-full"
-        >
-          <option value="">Select</option>
-          <option value="O(1)">O(1)</option>
-          <option value="O(log n)">O(log n)</option>
-          <option value="O(√n)">O(√n)</option>
-          <option value="O(n)">O(n)</option>
-          <option value="O(n log n)">O(n log n)</option>
-          <option value="O(n²)">O(n²)</option>
-          <option value="O(n³)">O(n³)</option>
-          <option value="O(2ⁿ)">O(2ⁿ)</option>
-          <option value="O(n!)">O(n!)</option>
-        </select>
-      </div>
-
-      {/* Space Complexity */}
-      <div>
-        <h3 className="text-sm text-gray-300 mb-2">
-          Space Complexity
-        </h3>
-
-        <select
-          {...register('spaceComplexity')}
-          className="select bg-white/10 border border-white/20 text-white w-full"
-        >
-          <option value="">Select</option>
-          <option value="O(1)">O(1)</option>
-          <option value="O(log n)">O(log n)</option>
-          <option value="O(n)">O(n)</option>
-          <option value="O(n log n)">O(n log n)</option>
-          <option value="O(n²)">O(n²)</option>
-          <option value="O(2ⁿ)">O(2ⁿ)</option>
-          <option value="O(n!)">O(n!)</option>
-        </select>
-      </div>
-
-    </div>
-  </div>
-</div>
-
-        {/* 🔹 CODE */}
-        <div className="card bg-white/10 backdrop-blur-lg border border-white/20 shadow-xl p-6">
-          <h2 className="text-lg font-semibold mb-4 text-green-300">Code Setup</h2>
-
-          <div className="grid md:grid-cols-2 gap-6">
-            {startCodeFields.map((field, index) => (
-              <div key={field.id} className="border border-white/20 p-4 rounded">
-                <h3 className="mb-2">{field.language}</h3>
-
-                <textarea {...register(`startCode.${index}.initialCode`)}
-                  placeholder="Starter Code"
-                  className="textarea bg-white/10 border-white/20 text-white w-full mb-2" />
-
-                <textarea {...register(`referenceSolution.${index}.completeCode`)}
-                  placeholder="Solution"
-                  className="textarea bg-white/10 border-white/20 text-white w-full" />
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="md:col-span-1">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Problem #</label>
+                  <input
+                    type="number"
+                    {...register('problemNumber', { valueAsNumber: true })}
+                    className="input bg-white/10 border-white/15 text-white w-full"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Title</label>
+                  <input
+                    {...register('title')}
+                    className="input bg-white/10 border-white/15 text-white w-full"
+                  />
+                  {errors.title && <p className="text-red-400 text-xs mt-1">{errors.title.message}</p>}
+                </div>
               </div>
-            ))}
-          </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Description (Markdown Supported)</label>
+                <textarea
+                  {...register('description')}
+                  rows={6}
+                  className="textarea bg-white/10 border-white/15 text-white w-full leading-relaxed"
+                />
+                {errors.description && <p className="text-red-400 text-xs mt-1">{errors.description.message}</p>}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Difficulty</label>
+                  <select {...register('difficulty')} className="select bg-slate-800 border-white/15 text-white w-full">
+                    {['Basic', 'Easy', 'Medium', 'Hard'].map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Stage (1-25)</label>
+                  <select {...register('stage', { valueAsNumber: true })} className="select bg-slate-800 border-white/15 text-white w-full">
+                    {[...Array(25)].map((_, i) => (
+                      <option key={i + 1} value={i + 1}>Stage {i + 1}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Points</label>
+                  <select {...register('points', { valueAsNumber: true })} className="select bg-slate-800 border-white/15 text-white w-full">
+                    {[10, 20, 30, 40].map((pt) => (
+                      <option key={pt} value={pt}>{pt} Pts</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Publication Status</label>
+                  <select
+                    {...register('status')}
+                    className={`select border-white/15 text-white w-full font-semibold ${
+                      selectedStatus === 'published'
+                        ? 'bg-emerald-900/60 text-emerald-200 border-emerald-500/50'
+                        : selectedStatus === 'in_review'
+                        ? 'bg-amber-900/60 text-amber-200 border-amber-500/50'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    <option value="draft">DRAFT (Skip Judge0)</option>
+                    <option value="in_review">IN REVIEW (Skip Judge0)</option>
+                    <option value="published">PUBLISHED (Validate Judge0)</option>
+                    <option value="archived">ARCHIVED</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* CHIP/BADGE MULTI-SELECT PICKERS */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-white/10 mt-4">
+                <div>
+                  <Controller
+                    control={control}
+                    name="tags"
+                    render={({ field }) => (
+                      <MultiSelectPicker
+                        label="Topic Tags"
+                        options={TAG_OPTIONS}
+                        selected={field.value || []}
+                        onChange={field.onChange}
+                        placeholder="Search tags (e.g. DP, Sliding Window)..."
+                        badgeColor="bg-purple-600/30 text-purple-200 border-purple-400/40"
+                      />
+                    )}
+                  />
+                  {errors.tags && <p className="text-red-400 text-xs mt-1">{errors.tags.message}</p>}
+                </div>
+
+                <div>
+                  <Controller
+                    control={control}
+                    name="companies"
+                    render={({ field }) => (
+                      <MultiSelectPicker
+                        label="Target Companies"
+                        options={COMPANY_OPTIONS}
+                        selected={field.value || []}
+                        onChange={field.onChange}
+                        placeholder="Search companies (e.g. Google, Amazon)..."
+                        badgeColor="bg-blue-600/30 text-blue-200 border-blue-400/40"
+                      />
+                    )}
+                  />
+                  {errors.companies && <p className="text-red-400 text-xs mt-1">{errors.companies.message}</p>}
+                </div>
+              </div>
+            </section>
+
+            {/* 2. BATTLE ARENA & EXECUTION ENGINE */}
+            <section className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-xl space-y-4">
+              <h2 className="text-xl font-semibold text-yellow-300">Arena & Sandbox Execution Settings</h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Time Limit (ms)</label>
+                  <input
+                    type="number"
+                    {...register('timeLimit', { valueAsNumber: true })}
+                    className="input bg-white/10 border-white/15 text-white w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Memory Limit (MB)</label>
+                  <input
+                    type="number"
+                    {...register('memoryLimit', { valueAsNumber: true })}
+                    className="input bg-white/10 border-white/15 text-white w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Battle Duration (Seconds)</label>
+                  <input
+                    type="number"
+                    {...register('battleTimeAllocation', { valueAsNumber: true })}
+                    className="input bg-white/10 border-white/15 text-white w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Comparator</label>
+                  <select {...register('judgeConfig.comparator')} className="select bg-slate-800 border-white/15 text-white w-full">
+                    <option value="exact">Exact String</option>
+                    <option value="token">Tokenized Match</option>
+                    <option value="float">Float Precision</option>
+                    <option value="custom_checker">Custom Checker Code</option>
+                  </select>
+                </div>
+              </div>
+
+              {selectedComparator === 'float' && (
+                <div className="w-1/3">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Float Precision</label>
+                  <input
+                    type="number"
+                    step="0.000001"
+                    {...register('judgeConfig.floatPrecision', { valueAsNumber: true })}
+                    className="input bg-white/10 border-white/15 text-white w-full"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Visible Test Weight (%)</label>
+                  <input
+                    type="number"
+                    {...register('testCasesWeight.visibleTestWeight', { valueAsNumber: true })}
+                    className="input bg-white/10 border-white/15 text-white w-full"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Hidden Test Weight (%)</label>
+                  <input
+                    type="number"
+                    {...register('testCasesWeight.hiddenTestWeight', { valueAsNumber: true })}
+                    className="input bg-white/10 border-white/15 text-white w-full"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-6 pt-3">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" {...register('isBattleReady')} className="checkbox checkbox-primary" />
+                  <span className="text-sm">⚔️ Ready for Matchmaking Pool</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" {...register('isFeatured')} className="checkbox checkbox-warning" />
+                  <span className="text-sm">⭐ Pin to Featured</span>
+                </label>
+              </div>
+            </section>
+
+            {/* 3. TEST CASES SUITE */}
+            <section className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-xl space-y-4">
+              <div className="flex justify-between items-center">
+                <h2 className="text-xl font-semibold text-blue-300">Test Cases Suite</h2>
+                {selectedStatus !== 'published' && (
+                  <span className="badge badge-sm bg-amber-500/20 text-amber-300 border-amber-500/30">
+                    Optional in Draft / Review
+                  </span>
+                )}
+              </div>
+
+              {errors.visibleTestCases && <p className="text-red-400 text-xs">{errors.visibleTestCases.message}</p>}
+              {errors.hiddenTestCases && <p className="text-red-400 text-xs">{errors.hiddenTestCases.message}</p>}
+
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* Visible Test Cases */}
+                <div>
+                  <div className="flex justify-between items-center mb-3">
+                    <h3 className="text-sm font-semibold text-slate-300">Visible Test Cases</h3>
+                    <button
+                      type="button"
+                      onClick={() => appendVisible({ input: '', output: '', explanation: '' })}
+                      className="btn btn-xs bg-blue-600 hover:bg-blue-500 text-white border-none"
+                    >
+                      + Add Visible
+                    </button>
+                  </div>
+
+                  {visibleFields.map((field, idx) => (
+                    <div key={field.id} className="relative bg-slate-900/60 border border-white/10 rounded-xl p-4 mb-3 space-y-2">
+                      {visibleFields.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeVisible(idx)}
+                          className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
+                        >
+                          ✕
+                        </button>
+                      )}
+                      <input {...register(`visibleTestCases.${idx}.input`)} placeholder="Input" className="input input-sm bg-white/5 border-white/10 text-white w-full font-mono text-xs" />
+                      <input {...register(`visibleTestCases.${idx}.output`)} placeholder="Expected Output" className="input input-sm bg-white/5 border-white/10 text-white w-full font-mono text-xs" />
+                      <textarea {...register(`visibleTestCases.${idx}.explanation`)} rows={2} placeholder="Explanation" className="textarea textarea-sm bg-white/5 border-white/10 text-white w-full text-xs" />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Hidden Test Cases */}
+                <div>
+                  <div className="flex justify-between items-center mb-3">
+                    <h3 className="text-sm font-semibold text-slate-300">Hidden Test Cases</h3>
+                    <button
+                      type="button"
+                      onClick={() => appendHidden({ input: '', output: '' })}
+                      className="btn btn-xs bg-pink-600 hover:bg-pink-500 text-white border-none"
+                    >
+                      + Add Hidden
+                    </button>
+                  </div>
+
+                  {hiddenFields.map((field, idx) => (
+                    <div key={field.id} className="relative bg-slate-900/60 border border-white/10 rounded-xl p-4 mb-3 space-y-2">
+                      {hiddenFields.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeHidden(idx)}
+                          className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
+                        >
+                          ✕
+                        </button>
+                      )}
+                      <input {...register(`hiddenTestCases.${idx}.input`)} placeholder="Input" className="input input-sm bg-white/5 border-white/10 text-white w-full font-mono text-xs" />
+                      <input {...register(`hiddenTestCases.${idx}.output`)} placeholder="Expected Output" className="input input-sm bg-white/5 border-white/10 text-white w-full font-mono text-xs" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Large Test Suite Cloud URL</label>
+                <input
+                  {...register('largeTestCasesUrl')}
+                  placeholder="https://bucket.s3.amazonaws.com/testcases/problem_101.json"
+                  className="input bg-white/10 border-white/15 text-white w-full text-sm"
+                />
+              </div>
+            </section>
+
+            {/* 4. CODE ARCHITECTURE & SANDBOXING */}
+            <section className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-xl space-y-6">
+              <div>
+                <h2 className="text-xl font-semibold text-emerald-300">Code Architecture & Sandboxing</h2>
+                <p className="text-xs text-slate-400">Driver code wraps around user solution during judge compilation</p>
+                {errors.referenceSolution && <p className="text-red-400 text-xs mt-1">{errors.referenceSolution.message}</p>}
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                {startCodeFields.map((field, idx) => (
+                  <div key={field.id} className="bg-slate-900/60 border border-white/10 rounded-xl p-5 space-y-3">
+                    <span className="badge badge-primary text-xs font-bold">{field.language}</span>
+
+                    <div>
+                      <label className="text-xs text-slate-400 block mb-1">Prefix Boilerplate (Imports & Headers)</label>
+                      <textarea
+                        {...register(`driverCode.${idx}.prefixCode`)}
+                        rows={2}
+                        className="textarea bg-white/5 border-white/10 text-white w-full font-mono text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs text-slate-400 block mb-1">Starter Template (Shown to User)</label>
+                      <textarea
+                        {...register(`startCode.${idx}.initialCode`)}
+                        rows={5}
+                        className="textarea bg-white/5 border-white/10 text-white w-full font-mono text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs text-slate-400 block mb-1">Suffix Boilerplate (Main & Stdin Parser)</label>
+                      <textarea
+                        {...register(`driverCode.${idx}.suffixCode`)}
+                        rows={2}
+                        className="textarea bg-white/5 border-white/10 text-white w-full font-mono text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs text-slate-400 block mb-1">
+                        Judge0 Reference Solution {selectedStatus === 'published' ? '(Required)' : '(Optional for Draft)'}
+                      </label>
+                      <textarea
+                        {...register(`referenceSolution.${idx}.completeCode`)}
+                        rows={6}
+                        className="textarea bg-emerald-950/30 border-emerald-500/20 text-emerald-200 w-full font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* 5. METADATA & PEDAGOGY */}
+            <section className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-xl space-y-4">
+              <h2 className="text-xl font-semibold text-pink-300">Pedagogical Metadata & Hints</h2>
+
+              <div className="grid md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Constraints</label>
+                  <textarea
+                    {...register('constraints')}
+                    rows={4}
+                    className="textarea bg-white/10 border-white/15 text-white w-full font-mono text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Time Complexity</label>
+                  <select {...register('timeComplexity')} className="select bg-slate-800 border-white/15 text-white w-full">
+                    {['O(1)', 'O(log n)', 'O(√n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2ⁿ)', 'O(n!)'].map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Space Complexity</label>
+                  <select {...register('spaceComplexity')} className="select bg-slate-800 border-white/15 text-white w-full">
+                    {['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(2ⁿ)', 'O(n!)'].map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Why solve this?</label>
+                <textarea
+                  {...register('why.description')}
+                  rows={2}
+                  className="textarea bg-white/10 border-white/15 text-white w-full text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Interview Relevance</label>
+                <input
+                  {...register('interviewRelevance')}
+                  className="input bg-white/10 border-white/15 text-white w-full text-sm"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Progressive Hints</label>
+                  <button type="button" onClick={() => appendHint('')} className="btn btn-xs bg-white/10 text-white border-white/20">
+                    + Add Hint
+                  </button>
+                </div>
+                {hintFields.map((field, idx) => (
+                  <div key={field.id} className="flex gap-2 mb-2">
+                    <input
+                      {...register(`hints.${idx}`)}
+                      placeholder={`Hint #${idx + 1}`}
+                      className="input input-sm bg-white/10 border-white/15 text-white w-full"
+                    />
+                    {hintFields.length > 1 && (
+                      <button type="button" onClick={() => removeHint(idx)} className="text-red-400 px-2">✕</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Similar Problem IDs</label>
+                  <button type="button" onClick={() => appendSimilar('')} className="btn btn-xs bg-white/10 text-white border-white/20">
+                    + Add Similar ID
+                  </button>
+                </div>
+                {similarFields.map((field, idx) => (
+                  <div key={field.id} className="flex gap-2 mb-2">
+                    <input
+                      {...register(`similarProblems.${idx}`)}
+                      placeholder="MongoDB ObjectId (24 chars)"
+                      className="input input-sm bg-white/10 border-white/15 text-white w-full font-mono text-xs"
+                    />
+                    {similarFields.length > 1 && (
+                      <button type="button" onClick={() => removeSimilar(idx)} className="text-red-400 px-2">✕</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* DYNAMIC SUBMIT BUTTON ACCORDING TO STATUS */}
+            <button
+              type="submit"
+              disabled={submitting}
+              className={`btn w-full border-none text-base font-bold shadow-lg transition disabled:opacity-50 ${
+                selectedStatus === 'published'
+                  ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white hover:shadow-emerald-500/25'
+                  : selectedStatus === 'in_review'
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:shadow-amber-500/25'
+                  : 'bg-gradient-to-r from-purple-500 via-indigo-500 to-blue-500 text-white hover:shadow-purple-500/25'
+              }`}
+            >
+              {submitting ? (
+                <span className="loading loading-spinner loading-sm"></span>
+              ) : selectedStatus === 'published' ? (
+                'Validate with Judge0 & Update Problem'
+              ) : selectedStatus === 'in_review' ? (
+                'Save Updates (In Review - Skip Judge0)'
+              ) : (
+                'Save Updates as Draft (Skip Judge0 Sandbox)'
+              )}
+            </button>
+          </form>
         </div>
+      </main>
 
-        {/* ACTION */}
-        <button type="submit"
-          className="btn w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white border-none hover:scale-[1.02] transition">
-          {submitting ? "Updating..." : "Update Problem"}
-        </button>
-
-      </form>
-      </div>
+      <Footer />
     </div>
-
-    {/* 🔹 FOOTER */}
-    <Footer />
-
-  </div>
-);
+  );
 }
 
 export default AdminUpdateProblem;

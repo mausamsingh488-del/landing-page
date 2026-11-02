@@ -1,49 +1,104 @@
 import React, { useState, useRef, useEffect } from "react";
 import Header2 from "./Header";
 import Footer2 from "./Footer";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import axiosClient from "../../utils/axiosClient"; // ✅ Use backend
-import { Helmet } from 'react-helmet-async';
+import { 
+  ChevronLeft, 
+  ChevronRight, 
+  Check, 
+  X, 
+  ExternalLink, 
+  Clock, 
+  Video, 
+  GraduationCap, 
+  ShieldCheck, 
+  MessageSquare,
+  Sparkles,
+  Tag
+} from "lucide-react";
+import axiosClient from "../../utils/axiosClient";
+import { Helmet } from "react-helmet-async";
 
-/* ---------------- STARS ---------------- */
+/* ---------------- STARS COMPONENT ---------------- */
 const Stars = ({ rating = 0 }) => {
   const safeRating = Math.max(0, Math.min(5, Number(rating) || 0));
   const fullStars = Math.floor(safeRating);
   const hasHalf = safeRating % 1 >= 0.5;
-  const emptyStars = 5 - fullStars - (hasHalf ? 1 : 0);
+  const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
 
   return (
-    <div className="flex items-center gap-1 text-yellow-400 text-sm">
+    <div className="flex items-center gap-1 text-amber-400 text-sm">
       {Array.from({ length: fullStars }).map((_, i) => (
         <span key={`full-${i}`}>★</span>
       ))}
-      {hasHalf && <span>⯨</span>}
+      {hasHalf && <span>★</span>}
       {Array.from({ length: emptyStars }).map((_, i) => (
         <span key={`empty-${i}`} className="text-gray-300">★</span>
       ))}
-      <span className="text-gray-600 ml-1 text-xs">({safeRating.toFixed(1)})</span>
+      <span className="text-gray-500 ml-1 text-xs">({safeRating.toFixed(1)})</span>
     </div>
   );
 };
 
-/* ---------------- COURSE PAGE ---------------- */
+/* ---------------- MAIN COURSE PAGE ---------------- */
 export default function CoursePage() {
   const [courses, setCourses] = useState([]);
-  const [selected, setSelected] = useState([]);
-  const [activeModal, setActiveModal] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [activeModal, setActiveModal] = useState(null); // { type: 'details' | 'reviews' | 'compare', data: ... }
   const [expandedSections, setExpandedSections] = useState({});
-  const [userRating, setUserRating] = useState(0);
+  const [comparisonData, setComparisonData] = useState([]);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+
+  // Review states
+  const [userRating, setUserRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [reviewText, setReviewText] = useState("");
   const [courseReviews, setCourseReviews] = useState({});
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
 
+  // ==========================================
+  // Ultra-Robust Theme Synchronization Logic
+  // ==========================================
+  const checkTheme = () => {
+    if (typeof window !== "undefined") {
+      return (
+        localStorage.getItem("login-theme") === "dark" ||
+        document.documentElement.dataset.theme === "dark" ||
+        document.documentElement.classList.contains("dark")
+      );
+    }
+    return false;
+  };
 
-  /* ---------------- FETCH COURSES ---------------- */
+  const [isDark, setIsDark] = useState(checkTheme);
+
+  useEffect(() => {
+    setIsDark(checkTheme()); 
+
+    const observer = new MutationObserver(() => {
+      setIsDark(checkTheme());
+    });
+
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "class"],
+    });
+
+    const handleStorage = () => setIsDark(checkTheme());
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  /* ---------------- FETCH ALL ACTIVE COURSES ---------------- */
   const fetchCourses = async () => {
     try {
-      const res = await axiosClient.get("/course/getcourses");
-      setCourses(res.data || []);
+      const res = await axiosClient.get("/course/getcourses?limit=100");
+      const courseList = res.data?.data || res.data || [];
+      setCourses(courseList);
     } catch (err) {
       console.error("Failed to fetch courses:", err);
     }
@@ -53,20 +108,21 @@ export default function CoursePage() {
     fetchCourses();
   }, []);
 
-  /* ---------------- FETCH REVIEWS ---------------- */
+  /* ---------------- FETCH REVIEWS FOR COURSE ---------------- */
   const fetchReviews = async (courseId) => {
     try {
       const res = await axiosClient.get(`/course/getreviews/${courseId}`);
+      const reviews = res.data?.data || res.data || [];
       setCourseReviews((prev) => ({
         ...prev,
-        [courseId]: res.data || [],
+        [courseId]: reviews,
       }));
     } catch (err) {
       console.error("Failed to fetch reviews:", err);
     }
   };
 
-  /* ---------------- TOGGLE SECTION ---------------- */
+  /* ---------------- TOGGLE SECTION ACCORDION ---------------- */
   const toggleSection = (section) => {
     setExpandedSections((prev) => ({
       ...prev,
@@ -74,389 +130,621 @@ export default function CoursePage() {
     }));
   };
 
-  /* ---------------- COMPARE LOGIC ---------------- */
+  /* ---------------- COMPARE CHECKBOX SELECTION ---------------- */
   const handleCompare = (course) => {
-    if (selected.length > 0 && selected[0].category !== course.category) {
-      alert("Compare within same category");
+    if (selectedIds.includes(course._id)) {
+      setSelectedIds(selectedIds.filter((id) => id !== course._id));
       return;
     }
 
-    const exists = selected.find((c) => c._id === course._id);
-    if (exists) setSelected(selected.filter((c) => c._id !== course._id));
-    else if (selected.length < 4) setSelected([...selected, course]);
-    else alert("Max 4 courses");
+    if (selectedIds.length >= 4) {
+      alert("You can compare up to 4 courses at a time.");
+      return;
+    }
+
+    if (selectedIds.length > 0) {
+      const firstCourse = courses.find((c) => c._id === selectedIds[0]);
+      if (firstCourse && firstCourse.category !== course.category) {
+        alert(`You can only compare courses in the same category (${firstCourse.category}).`);
+        return;
+      }
+    }
+
+    setSelectedIds([...selectedIds, course._id]);
+  };
+
+  /* ---------------- OPEN COMPARE MODAL ---------------- */
+  const openCompareModal = async () => {
+    if (selectedIds.length < 2) {
+      alert("Select at least 2 courses to compare side-by-side.");
+      return;
+    }
+    try {
+      setComparisonLoading(true);
+      setActiveModal({ type: "compare" });
+      const res = await axiosClient.post("/course/compare", { courseIds: selectedIds });
+      setComparisonData(res.data?.data || []);
+    } catch (err) {
+      console.error("Failed to fetch comparison:", err);
+      alert(err.response?.data?.message || "Error comparing courses");
+      setActiveModal(null);
+    } finally {
+      setComparisonLoading(false);
+    }
+  };
+
+  /* ---------------- SUBMIT USER REVIEW ---------------- */
+  const handleSubmitReview = async (courseId) => {
+    if (!reviewText.trim()) {
+      alert("Please provide a comment for your review.");
+      return;
+    }
+
+    try {
+      setSubmittingReview(true);
+      await axiosClient.post("/course/addreviews", {
+        courseId,
+        rating: userRating,
+        comment: reviewText.trim(),
+      });
+
+      alert("Review posted successfully!");
+      setUserRating(5);
+      setReviewText("");
+      setShowReviewForm(false);
+      await fetchReviews(courseId);
+      await fetchCourses(); 
+    } catch (err) {
+      console.error("Submit review failed:", err);
+      alert(err.response?.data?.message || "Failed to submit review");
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   const categories = [...new Set(courses.map((c) => c.category))];
   const featuredCourses = courses.filter((c) => c.featured);
   const isFeaturedExpanded = expandedSections["featured"];
-  const displayedFeatured = featuredCourses.slice(0, 7);
+  const displayedFeatured = isFeaturedExpanded ? featuredCourses : featuredCourses.slice(0, 7);
 
   return (
-    <div className="relative min-h-screen flex flex-col font-sans">
+    <div className={`relative min-h-screen flex flex-col font-sans transition-colors duration-500 ${isDark ? "bg-[#0B1120] text-slate-100" : "bg-slate-50 text-slate-800"}`}>
       {/* SEO Metadata */}
-    <Helmet>
-  <title>Programming Courses & Tutorials | 7CodeArena</title>
-  <meta name="description" content="Explore our library of specialized programming courses. Compare features, read student reviews, and master technologies like React, Java, and C++." />
-  <meta name="keywords" content="coding courses, learn programming, software engineering tutorials, compare coding bootcamps" />
-  
-  {/* Render Schema only when courses are loaded */}
-  {courses.length > 0 && (
-    <script type="application/ld+json">
-      {JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "ItemList",
-        "itemListElement": courses.map((course, index) => ({
-          "@type": "ListItem",
-          "position": index + 1,
-          "item": {
-            "@type": "Course",
-            "url": `https://7codearena.com/courses/${course._id}`,
-            "name": course.title,
-            "description": `A ${course.category} course with ${course.chapters} chapters.`,
-            "provider": {
-              "@type": "Organization",
-              "name": "7CodeArena",
-              "sameAs": "https://7codearena.com"
-            }
-          }
-        }))
-      })}
-    </script>
-  )}
+      <Helmet>
+        <title>IT & Programming Courses Comparison | 7CodeArena</title>
+        <meta
+          name="description"
+          content="Compare web development, DSA, GenAI, and DevOps courses side-by-side with verified teacher profiles, prices, projects, and genuine student reviews."
+        />
+        <meta
+          name="keywords"
+          content="compare coding courses, full stack cohort comparison, DSA bootcamps, IT courses reviews"
+        />
 
-  {/* Open Graph for Social Media */}
-  <meta property="og:title" content="Expert Coding Courses - 7CodeArena" />
-  <meta property="og:description" content="Level up your skills with our curated selection of featured coding courses." />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://7codearena.com/courses" />
-  {/* Optional: Add a thumbnail image for social shares */}
-  <meta property="og:image" content="https://7codearena.com/og-image.jpg" />
-  
-  <link rel="canonical" href="https://7codearena.com/courses" />
-</Helmet>
-
+        {courses.length > 0 && (
+          <script type="application/ld+json">
+            {JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "ItemList",
+              itemListElement: courses.map((course, index) => ({
+                "@type": "ListItem",
+                position: index + 1,
+                item: {
+                  "@type": "Course",
+                  url: course.links?.officialUrl || `https://7codearena.com/courses/${course._id}`,
+                  name: course.title,
+                  description: `${course.category} course by ${course.instructor?.name || "Expert"}. ${course.duration?.totalHours || 0} total hours.`,
+                  provider: {
+                    "@type": "Organization",
+                    name: course.instructor?.organization || "7CodeArena",
+                    sameAs: "https://7codearena.com",
+                  },
+                },
+              })),
+            })}
+          </script>
+        )}
+        <link rel="canonical" href="https://7codearena.com/courses" />
+      </Helmet>
 
       <Header2 />
 
       <main
-        className="flex-grow py-10"
+        className="flex-grow py-10 transition-colors duration-500"
         style={{
-          background: `
-            radial-gradient(circle at 50% 10%, #ec4899, transparent 40%),
-            radial-gradient(circle at 20% 90%, #10b981, transparent 35%),
-            radial-gradient(circle at 80% 90%, #22d3ee, transparent 35%),
-            #020617
-          `,
+          background: isDark 
+          ? `radial-gradient(circle at 50% 5%, rgba(147, 51, 234, 0.15), transparent 45%),
+             radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.1), transparent 40%),
+             radial-gradient(circle at 90% 90%, rgba(59, 130, 246, 0.1), transparent 40%),
+             #0B1120`
+          : `radial-gradient(circle at 50% 5%, rgba(147, 51, 234, 0.08), transparent 45%),
+             radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.05), transparent 40%),
+             radial-gradient(circle at 90% 90%, rgba(59, 130, 246, 0.05), transparent 40%),
+             #f8fafc`
         }}
       >
-        <div className="max-w-7xl mx-auto px-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          {/* HEADER HERO */}
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-purple-500 via-pink-500 to-indigo-500 bg-clip-text text-transparent">
+              Find & Compare The Best Tech Courses
+            </h1>
+            <p className={`mt-3 text-sm sm:text-base transition-colors ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+              Transparent side-by-side evaluations of syllabus, instructor credentials, doubt support, project depth, and cost-per-hour.
+            </p>
+          </div>
+
           {/* FEATURED COURSES */}
-          <Section
-            title="Featured Courses 🔥🔥🔥"
-            className="text-2xl"
-            courses={displayedFeatured}
-            handleCompare={handleCompare}
-            setActiveModal={setActiveModal}
-            selected={selected}
-            isFeaturedSection={true}
-            isExpanded={isFeaturedExpanded}
-            toggleSection={() => toggleSection("featured")}
-            totalCourses={featuredCourses.length}
-            fetchReviews={fetchReviews}
-          />
+          {featuredCourses.length > 0 && (
+            <Section
+              title="Featured Courses 🔥"
+              className="text-2xl"
+              courses={displayedFeatured}
+              handleCompare={handleCompare}
+              setActiveModal={setActiveModal}
+              selectedIds={selectedIds}
+              isFeaturedSection={true}
+              isExpanded={isFeaturedExpanded}
+              toggleSection={() => toggleSection("featured")}
+              totalCourses={featuredCourses.length}
+              fetchReviews={fetchReviews}
+              isDark={isDark}
+            />
+          )}
 
           {/* CATEGORY SECTIONS */}
           {categories.map((cat) => {
             const allCourses = courses.filter((c) => c.category === cat);
             const isExpanded = expandedSections[cat];
+            const displayed = isExpanded ? allCourses : allCourses.slice(0, 7);
+
             return (
               <Section
                 key={cat}
                 title={cat}
-                courses={allCourses}
+                courses={displayed}
                 handleCompare={handleCompare}
                 setActiveModal={setActiveModal}
-                selected={selected}
+                selectedIds={selectedIds}
                 isFeaturedSection={false}
                 isExpanded={isExpanded}
                 toggleSection={() => toggleSection(cat)}
                 totalCourses={allCourses.length}
                 fetchReviews={fetchReviews}
+                isDark={isDark}
               />
             );
           })}
         </div>
       </main>
 
-      {/* FLOATING COMPARE */}
-      {selected.length > 0 && (
-        <button
-          onClick={() => setActiveModal({ type: "compare" })}
-          className="fixed bottom-8 right-8 bg-blue-600 text-white px-6 py-3 rounded-full shadow-xl hover:scale-105 transition"
-        >
-          Compare ({selected.length}/4)
-        </button>
-      )}
-
-      {/* MODAL */}
-      {activeModal && (
-        <div className="fixed inset-0 bg-black/70 flex justify-center items-center z-50 p-4">
-          <div className="bg-white p-6 rounded-xl max-w-3xl w-full">
-            {activeModal.type === "details" && (
-              <>
-                <h2 className="font-bold text-xl mb-3">{activeModal.title}</h2>
-                <div className="mb-3">
-                  <h4 className="font-semibold">Topics</h4>
-                  <ul className="list-disc pl-5 text-sm">
-                    {activeModal.topics?.map((t) => (
-                      <li key={t}>{t}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <h4 className="font-semibold">Projects</h4>
-                  <ul className="list-disc pl-5 text-sm">
-                    {activeModal.projects?.map((p) => (
-                      <li key={p}>{p}</li>
-                    ))}
-                  </ul>
-                </div>
-                <button className="mt-3 w-full bg-green-500 text-white py-2 rounded-lg font-bold">
-                  Buy {activeModal.price}
-                </button>
-              </>
-            )}
-
-   {activeModal.type === "reviews" && (
-  <>
-    <div className="flex justify-between items-center mb-3">
-      <h2 className="text-xl font-bold">{activeModal.title} - Reviews</h2>
-
-      <button
-        onClick={() => setShowReviewForm(true)}
-        className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:scale-105 transition cursor-pointer"
-      >
-        + Add Review
-      </button>
-    </div>
-
-    {/* Reviews List */}
-    <div className="custom-scroll space-y-3 max-h-64 overflow-y-auto pr-2">
-      {(courseReviews[activeModal.id] || []).length === 0 ? (
-        <p className="text-sm text-gray-400">No reviews yet</p>
-      ) : (
-        courseReviews[activeModal.id].map((r, i) => (
-          <div key={i} className="border p-3 rounded-lg">
-            <p className="font-semibold">{r.user}</p>
-            <p className="text-yellow-400">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</p>
-            <p className="text-sm text-gray-600">{r.comment}</p>
-          </div>
-        ))
-      )}
-    </div>
-
-    {/* 🔥 REVIEW FORM */}
-    {showReviewForm && (
-      <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
-        <div className="bg-white p-5 rounded-xl w-full max-w-md">
-          <h3 className="text-lg font-bold mb-3">Add Review</h3>
-
-          {/* Star selector */}
-          <div className="flex gap-1 mb-3 text-2xl cursor-pointer">
-            {[1,2,3,4,5].map((star) => {
-              const isActive = star <= (hoverRating || userRating);
-              return (
-                <span
-                  key={star}
-                  onMouseEnter={() => setHoverRating(star)}
-                  onMouseLeave={() => setHoverRating(0)}
-                  onClick={() => setUserRating(star)}
-                  className={`transition-all duration-200 ${isActive ? "text-yellow-400" : "text-gray-300"}`}
-                >★</span>
-              );
-            })}
-          </div>
-
-          {/* Textarea */}
-          <textarea
-            value={reviewText}
-            onChange={(e) => setReviewText(e.target.value)}
-            placeholder="Write your review..."
-            className="w-full border rounded p-2 text-sm mb-3"
-          />
-
-          {/* Actions */}
-          <div className="flex gap-2">
-            <button
-              onClick={async () => {
-                if (!userRating || !reviewText) return alert("Please add rating & review");
-
-                const newReview = { user: "You", rating: userRating, comment: reviewText };
-
-                try {
-                  // 🔥 Save to backend
-                  await axiosClient.post("/course/addreviews", { courseId: activeModal.id, review: newReview });
-
-                  setCourseReviews((prev) => ({
-                    ...prev,
-                    [activeModal.id]: [newReview, ...(prev[activeModal.id] || [])],
-                  }));
-
-                  setUserRating(0);
-                  setReviewText("");
-                  setShowReviewForm(false);
-                } catch (err) {
-                  console.error(err);
-                  alert("Failed to submit review");
-                }
-              }}
-              className="flex-1 bg-green-600 text-white py-2 rounded hover:scale-105 transition"
-            >
-              Submit
-            </button>
-
-            <button
-              onClick={() => setShowReviewForm(false)}
-              className="flex-1 bg-gray-300 py-2 rounded hover:scale-105 transition"
-            >
-              Cancel
-            </button>
-          </div>
+      {/* FLOATING ACTION COMPARE BAR */}
+      {selectedIds.length > 0 && (
+        <div className={`fixed bottom-6 right-6 z-40 flex items-center gap-3 border p-2 pl-4 rounded-full shadow-2xl backdrop-blur-md transition-colors ${isDark ? "bg-slate-900 border-purple-500/40" : "bg-white border-purple-200"}`}>
+          <span className={`text-xs font-semibold ${isDark ? "text-purple-300" : "text-purple-700"}`}>
+            {selectedIds.length}/4 Selected
+          </span>
+          <button
+            onClick={openCompareModal}
+            className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-full shadow-lg transition cursor-pointer"
+          >
+            Compare Now
+          </button>
+          <button
+            onClick={() => setSelectedIds([])}
+            className={`p-1 rounded-full text-xs transition-colors ${isDark ? "text-slate-400 hover:text-white hover:bg-slate-800" : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"}`}
+            title="Clear all"
+          >
+            <X size={16} />
+          </button>
         </div>
-      </div>
-    )}
-  </>
-)}
+      )}
 
-            {activeModal.type === "compare" && (
-              <div>
-                <h2 className="text-xl font-bold mb-4">Course Comparison</h2>
-                <div className="overflow-x-auto">
-                  <table className="w-full border">
-                    <thead>
-                      <tr>
-                        <th className="p-2 border">Feature</th>
-                        {selected.map((c) => (
-                          <th key={c._id} className="p-2 border">{c.title}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {/* Topics & Projects Rows */}
-                      {(() => {
-                        const maxTopics = Math.max(...selected.map((c) => c.topics?.length || 0));
-                        return Array.from({ length: maxTopics }).map((_, i) => (
-                          <tr key={`topic-${i}`}>
-                            {i === 0 && (
-                              <td rowSpan={maxTopics} className="p-2 border font-bold align-top">Topics</td>
-                            )}
-                            {selected.map((c) => (
-                              <td key={c._id} className="p-2 border text-sm">{c.topics[i] || ""}</td>
-                            ))}
-                          </tr>
-                        ));
-                      })()}
+      {/* ---------------- MODALS ---------------- */}
+      {activeModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-50 p-4">
+          <div className={`border p-6 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative transition-colors ${isDark ? "bg-slate-900 border-white/10 text-slate-100" : "bg-white border-slate-200 text-slate-800"}`}>
+            <button
+              onClick={() => {
+                setActiveModal(null);
+                setShowReviewForm(false);
+              }}
+              className={`absolute top-4 right-4 p-1 rounded-lg transition-colors ${isDark ? "text-slate-400 hover:text-white hover:bg-white/10" : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"}`}
+            >
+              <X size={20} />
+            </button>
 
-                      {(() => {
-                        const maxProjects = Math.max(...selected.map((c) => c.projects?.length || 0));
-                        return Array.from({ length: maxProjects }).map((_, i) => (
-                          <tr key={`project-${i}`}>
-                            {i === 0 && (
-                              <td rowSpan={maxProjects} className="p-2 border font-bold align-top">Projects</td>
-                            )}
-                            {selected.map((c) => (
-                              <td key={c._id} className="p-2 border text-sm">{c.projects[i] || ""}</td>
-                            ))}
-                          </tr>
-                        ));
-                      })()}
-
-                      {/* PRICE ROW */}
-                      <tr>
-                        <td className="p-2 border font-bold">Price & Buy</td>
-                        {selected.map((c) => (
-                          <td key={c._id} className="p-2 border text-center">
-                            <p className="text-lg font-bold text-gray-800 mb-2">{c.price}</p>
-                            <button className="w-full bg-green-500 text-white py-1 rounded font-semibold">Buy Now</button>
-                          </td>
-                        ))}
-                      </tr>
-                    </tbody>
-                  </table>
+            {/* DETAILS MODAL */}
+            {activeModal.type === "details" && (
+              <div className="space-y-6">
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${isDark ? "bg-purple-500/20 text-purple-300 border-purple-500/30" : "bg-purple-100 text-purple-700 border-purple-200"}`}>
+                      {activeModal.data.category}
+                    </span>
+                    <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${isDark ? "bg-slate-800 text-slate-300" : "bg-slate-100 text-slate-600"}`}>
+                      {activeModal.data.level}
+                    </span>
+                  </div>
+                  <h2 className={`text-2xl font-bold ${isDark ? "text-white" : "text-slate-900"}`}>{activeModal.data.title}</h2>
+                  <p className={`text-sm mt-1 font-medium ${isDark ? "text-purple-300" : "text-purple-700"}`}>
+                    Instructor: {activeModal.data.instructor?.name}{" "}
+                    {activeModal.data.instructor?.organization && `(${activeModal.data.instructor.organization})`}
+                  </p>
                 </div>
-                <button
-                  onClick={() => { setSelected([]); setActiveModal(null); }}
-                  className="mt-4 w-full bg-red-500 text-white py-2 rounded cursor-pointer"
-                >
-                  Clear All
-                </button>
+
+                {/* Quick specs grid */}
+                <div className={`grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl border text-xs transition-colors ${isDark ? "bg-slate-950 border-white/5" : "bg-slate-50 border-slate-200"}`}>
+                  <div>
+                    <span className="text-slate-500 block">Duration</span>
+                    <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-800"}`}>
+                      {activeModal.data.duration?.totalHours || 0} Hours ({activeModal.data.duration?.totalLectures || 0} lectures)
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Format</span>
+                    <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-800"}`}>{activeModal.data.format}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Support</span>
+                    <span className={`font-semibold ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
+                      {activeModal.data.support?.hasDoubtSupport ? activeModal.data.support.supportChannel : "No direct support"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Placement Assist</span>
+                    <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-800"}`}>
+                      {activeModal.data.careerServices?.placementAssistance ? "Included" : "None"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Topics / Syllabus */}
+                <div>
+                  <h4 className={`font-bold text-sm uppercase tracking-wider mb-2 ${isDark ? "text-purple-400" : "text-purple-600"}`}>Curriculum Sections</h4>
+                  <div className="space-y-2">
+                    {activeModal.data.topics?.map((topic, i) => (
+                      <div key={i} className={`p-3 rounded-lg border transition-colors ${isDark ? "bg-slate-950/70 border-white/5" : "bg-white border-slate-200"}`}>
+                        <p className={`font-semibold text-sm ${isDark ? "text-slate-200" : "text-slate-800"}`}>{topic.title}</p>
+                        {topic.subtopics && topic.subtopics.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mt-2">
+                            {topic.subtopics.map((sub, sIdx) => (
+                              <span key={sIdx} className={`text-[11px] px-2 py-0.5 rounded transition-colors ${isDark ? "bg-white/5 text-slate-400" : "bg-slate-100 text-slate-600"}`}>
+                                • {sub}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Projects */}
+                {activeModal.data.projects?.length > 0 && (
+                  <div>
+                    <h4 className={`font-bold text-sm uppercase tracking-wider mb-2 ${isDark ? "text-pink-400" : "text-pink-600"}`}>Hands-on Projects</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {activeModal.data.projects.map((proj, pIdx) => (
+                        <div key={pIdx} className={`p-3 rounded-lg border transition-colors ${isDark ? "bg-slate-950/70 border-white/5" : "bg-white border-slate-200"}`}>
+                          <p className={`font-semibold text-sm ${isDark ? "text-slate-200" : "text-slate-800"}`}>{proj.title}</p>
+                          {proj.description && <p className="text-xs text-slate-500 mt-1">{proj.description}</p>}
+                          {proj.techStack?.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-2">
+                              {proj.techStack.map((tech, tIdx) => (
+                                <span key={tIdx} className={`text-[10px] px-1.5 py-0.5 rounded transition-colors ${isDark ? "bg-purple-950 text-purple-300" : "bg-purple-100 text-purple-700"}`}>
+                                  {tech}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Buy Action */}
+                <div className={`pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 transition-colors ${isDark ? "border-white/10" : "border-slate-200"}`}>
+                  <div>
+                    <span className="text-xs text-slate-500 block">Total Investment</span>
+                    <span className={`text-2xl font-extrabold ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
+                      {activeModal.data.isPaid
+                        ? `${activeModal.data.currency || "INR"} ${activeModal.data.discountedPrice || activeModal.data.originalPrice}`
+                        : "Free"}
+                    </span>
+                    {activeModal.data.isPaid && activeModal.data.discountedPrice > 0 && (
+                      <span className="text-xs text-slate-500 line-through ml-2">
+                        {activeModal.data.currency} {activeModal.data.originalPrice}
+                      </span>
+                    )}
+                  </div>
+                  <a
+                    href={activeModal.data.links?.officialUrl || "#"}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-8 py-3 rounded-xl flex items-center justify-center gap-2 transition"
+                  >
+                    <span>Enroll on Official Website</span>
+                    <ExternalLink size={16} />
+                  </a>
+                </div>
               </div>
             )}
 
-            <button
-              onClick={() => { setActiveModal(null); setShowReviewForm(false); }}
-              className="mt-4 w-full bg-red-500 text-white py-2 rounded cursor-pointer"
-            >
-              Close
-            </button>
+            {/* REVIEWS MODAL */}
+            {activeModal.type === "reviews" && (
+              <div>
+                <div className={`flex justify-between items-center mb-4 border-b pb-3 transition-colors ${isDark ? "border-white/10" : "border-slate-200"}`}>
+                  <div>
+                    <h2 className={`text-xl font-bold ${isDark ? "text-white" : "text-slate-900"}`}>{activeModal.data.title}</h2>
+                    <p className={`text-xs ${isDark ? "text-purple-400" : "text-purple-600"}`}>Student Reviews & Experiences</p>
+                  </div>
+                  <button
+                    onClick={() => setShowReviewForm(!showReviewForm)}
+                    className="bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+                  >
+                    {showReviewForm ? "Close Form" : "+ Write a Review"}
+                  </button>
+                </div>
+
+                {/* Write Review Form */}
+                {showReviewForm && (
+                  <div className={`p-4 rounded-xl border mb-5 space-y-3 transition-colors ${isDark ? "bg-slate-950 border-purple-500/30" : "bg-purple-50 border-purple-200"}`}>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-500">Rating:</span>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <span
+                          key={star}
+                          onMouseEnter={() => setHoverRating(star)}
+                          onMouseLeave={() => setHoverRating(0)}
+                          onClick={() => setUserRating(star)}
+                          className={`text-xl cursor-pointer transition ${
+                            star <= (hoverRating || userRating) ? "text-amber-400" : "text-slate-400"
+                          }`}
+                        >
+                          ★
+                        </span>
+                      ))}
+                    </div>
+                    <textarea
+                      value={reviewText}
+                      onChange={(e) => setReviewText(e.target.value)}
+                      placeholder="Share your practical experience with this course, instructor explanations, doubt clearing..."
+                      className={`w-full border rounded-lg p-2.5 text-xs outline-none transition-colors ${isDark ? "bg-slate-900 border-white/10 text-slate-200 focus:border-purple-500/50" : "bg-white border-slate-300 text-slate-800 focus:border-purple-400"}`}
+                      rows={3}
+                    />
+                    <button
+                      disabled={submittingReview}
+                      onClick={() => handleSubmitReview(activeModal.data._id)}
+                      className="w-full py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold transition disabled:opacity-50"
+                    >
+                      {submittingReview ? "Submitting..." : "Submit Review"}
+                    </button>
+                  </div>
+                )}
+
+                {/* Reviews List */}
+                <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                  {(courseReviews[activeModal.data._id] || []).length === 0 ? (
+                    <p className="text-sm text-slate-500 text-center py-8">
+                      No reviews posted yet for this course. Be the first one to review!
+                    </p>
+                  ) : (
+                    courseReviews[activeModal.data._id].map((r, i) => (
+                      <div key={i} className={`p-3 rounded-xl border space-y-1 transition-colors ${isDark ? "bg-slate-950/80 border-white/5" : "bg-slate-50 border-slate-200"}`}>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className={`font-semibold ${isDark ? "text-purple-300" : "text-purple-700"}`}>{r.name || r.user?.name || "Student"}</span>
+                          <span className="text-amber-400">{"★".repeat(r.rating || 5)}</span>
+                        </div>
+                        <p className={`text-xs ${isDark ? "text-slate-300" : "text-slate-700"}`}>{r.comment}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* SIDE-BY-SIDE COMPARISON MODAL */}
+            {activeModal.type === "compare" && (
+              <div>
+                <div className="flex justify-between items-center mb-4">
+                  <div>
+                    <h2 className={`text-xl font-bold ${isDark ? "text-white" : "text-slate-900"}`}>Side-by-Side Comparison</h2>
+                    <p className="text-xs text-slate-500">Comparing selected courses on key parameters</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setSelectedIds([]);
+                      setActiveModal(null);
+                    }}
+                    className="text-xs text-rose-500 hover:underline"
+                  >
+                    Clear Comparison
+                  </button>
+                </div>
+
+                {comparisonLoading ? (
+                  <div className="py-12 text-center text-sm text-slate-500">Analyzing comparison metrics...</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className={`w-full text-left text-xs border rounded-lg transition-colors ${isDark ? "border-white/10" : "border-slate-200"}`}>
+                      <thead className={isDark ? "bg-slate-950 text-slate-300" : "bg-slate-100 text-slate-700"}>
+                        <tr>
+                          <th className={`p-3 border-b w-44 ${isDark ? "border-white/10" : "border-slate-200"}`}>Parameters</th>
+                          {comparisonData.map((c) => (
+                            <th key={c._id} className={`p-3 border-b font-bold min-w-[200px] ${isDark ? "border-white/10 text-slate-100" : "border-slate-200 text-slate-900"}`}>
+                              {c.title}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y ${isDark ? "divide-white/5" : "divide-slate-200"}`}>
+                        {/* Instructor */}
+                        <tr>
+                          <td className={`p-3 font-semibold ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Instructor / Brand</td>
+                          {comparisonData.map((c) => (
+                            <td key={c._id} className="p-3">
+                              <p className={`font-semibold ${isDark ? "text-purple-300" : "text-purple-700"}`}>{c.instructor?.name}</p>
+                              <p className="text-[11px] text-slate-500">{c.instructor?.organization}</p>
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Price & Value */}
+                        <tr>
+                          <td className={`p-3 font-semibold ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Price & Value</td>
+                          {comparisonData.map((c) => (
+                            <td key={c._id} className="p-3">
+                              <p className={`text-sm font-bold ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
+                                {c.isPaid ? `${c.currency || "INR"} ${c.discountedPrice || c.originalPrice}` : "Free"}
+                              </p>
+                              {c.pricePerHour > 0 && (
+                                <p className="text-[11px] text-slate-500">~₹{c.pricePerHour}/hour</p>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Format & Hours */}
+                        <tr>
+                          <td className={`p-3 font-semibold ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Format & Duration</td>
+                          {comparisonData.map((c) => (
+                            <td key={c._id} className="p-3">
+                              <p>{c.format}</p>
+                              <p className="text-[11px] text-slate-500">
+                                {c.duration?.totalHours || 0} hrs • {c.duration?.totalLectures || 0} lectures
+                              </p>
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Doubt Support */}
+                        <tr>
+                          <td className={`p-3 font-semibold ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Doubt Support</td>
+                          {comparisonData.map((c) => (
+                            <td key={c._id} className="p-3">
+                              {c.support?.hasDoubtSupport ? (
+                                <span className={`font-medium ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
+                                  ✓ Yes ({c.support.supportChannel})
+                                  {c.support.hasLiveTaSessions && " + 1:1 TA"}
+                                </span>
+                              ) : (
+                                <span className="text-slate-500">✗ No direct support</span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Career Services */}
+                        <tr>
+                          <td className={`p-3 font-semibold ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Placement Assist</td>
+                          {comparisonData.map((c) => (
+                            <td key={c._id} className="p-3">
+                              {c.careerServices?.placementAssistance ? (
+                                <span className={`font-medium ${isDark ? "text-pink-400" : "text-pink-600"}`}>✓ Resume & Interviews</span>
+                              ) : (
+                                <span className="text-slate-500">✗ None</span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Projects Count */}
+                        <tr>
+                          <td className={`p-3 font-semibold ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Projects Included</td>
+                          {comparisonData.map((c) => (
+                            <td key={c._id} className="p-3">
+                              <p className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-800"}`}>{c.projects?.length || 0} Projects</p>
+                              <p className="text-[10px] text-slate-500 line-clamp-2">
+                                {c.projects?.map((p) => p.title).join(", ")}
+                              </p>
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Refund Policy */}
+                        <tr>
+                          <td className={`p-3 font-semibold ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Refund Policy</td>
+                          {comparisonData.map((c) => (
+                            <td key={c._id} className="p-3">
+                              {c.refundPolicy?.hasRefund ? (
+                                <span className={isDark ? "text-emerald-400" : "text-emerald-600"}>{c.refundPolicy.refundDays} Days Guarantee</span>
+                              ) : (
+                                <span className="text-slate-500">Non-refundable</span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Action Link */}
+                        <tr>
+                          <td className={`p-3 font-semibold ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Official Portal</td>
+                          {comparisonData.map((c) => (
+                            <td key={c._id} className="p-3">
+                              <a
+                                href={c.links?.officialUrl || "#"}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 bg-purple-600 hover:bg-purple-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+                              >
+                                <span>Go to Course</span>
+                                <ExternalLink size={12} />
+                              </a>
+                            </td>
+                          ))}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       <Footer2 />
-
-      {/* COMING SOON OVERLAY */}
-<div className="fixed inset-0 z-[100] bg-black/45 backdrop-blur-md flex items-center justify-center">
-  <div className="text-center px-8 py-6 max-w-lg">
-
-    <div className="inline-block px-4 py-1.5 mb-5 rounded-full bg-white/15 border border-white/25 text-white text-xs font-bold tracking-[0.2em] uppercase">
-      7CodeArena Courses
-    </div>
-
-    <h1 className="text-5xl md:text-6xl font-extrabold text-white tracking-tight drop-shadow-2xl">
-      Coming Soon
-    </h1>
-
-    <p className="mt-5 text-base md:text-lg text-white/75 leading-relaxed">
-      Our premium programming courses are currently under development.
-      Get ready to learn, build and level up.
-    </p>
-
-  </div>
-</div>
-
     </div>
   );
 }
 
-/* ---------------- SECTION ---------------- */
+/* ---------------- HORIZONTAL SECTION ---------------- */
 const Section = ({
   title,
   courses,
   handleCompare,
   setActiveModal,
-  selected,
+  selectedIds,
   isFeaturedSection,
   isExpanded,
   toggleSection,
   totalCourses,
   className,
   fetchReviews,
+  isDark
 }) => {
   const scrollRef = useRef();
   const [showLeft, setShowLeft] = useState(false);
-  const [showRight, setShowRight] = useState(true);
+  const [showRight, setShowRight] = useState(false);
 
   const checkScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     const { scrollLeft, scrollWidth, clientWidth } = el;
+    
     setShowLeft(scrollLeft > 10);
-    setShowRight(scrollLeft + clientWidth < scrollWidth - 50);
+    setShowRight(scrollWidth > clientWidth && scrollLeft + clientWidth < scrollWidth - 10);
   };
 
-  useEffect(() => { setTimeout(checkScroll, 100); }, [courses, isExpanded]);
+  useEffect(() => {
+    const timer = setTimeout(checkScroll, 100);
+    window.addEventListener("resize", checkScroll);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", checkScroll);
+    };
+  }, [courses, isExpanded]);
 
   const scroll = (dir) => {
     const el = scrollRef.current;
@@ -469,34 +757,57 @@ const Section = ({
   return (
     <section className="mb-12">
       <div className="flex justify-between items-center mb-4">
-        <h2 className={`font-semibold text-white ${className || "text-xl"}`}>{title}</h2>
+        <h2 className={`font-bold tracking-wide transition-colors ${className || "text-xl"} ${isDark ? "text-white" : "text-slate-900"}`}>{title}</h2>
         {totalCourses > 4 && (
           <button
             onClick={toggleSection}
-            className="bg-white px-4 py-2 rounded shadow text-sm font-semibold hover:bg-gray-100 cursor-pointer"
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${isDark ? "bg-white/10 hover:bg-white/20 border-white/10 text-slate-300 hover:text-white" : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700 hover:text-slate-900"}`}
           >
-            {isExpanded ? "Show Less" : "Show More"}
+            {isExpanded ? "Show Carousel" : `Show All (${totalCourses})`}
           </button>
         )}
       </div>
 
-      <div className="relative">
-        {!isExpanded && showLeft && <button onClick={() => scroll("left")} className="absolute left-2 top-1/2 -translate-y-1/2 z-20 bg-white/80 backdrop-blur-md hover:bg-white shadow-md p-2 rounded-full transition hover:scale-110 cursor-pointer"><ChevronLeft size={20} /></button>}
-        {!isExpanded && showRight && <button onClick={() => scroll("right")} className="absolute right-2 top-1/2 -translate-y-1/2 z-20 bg-white/80 backdrop-blur-md hover:bg-white shadow-md p-2 rounded-full transition hover:scale-110 cursor-pointer"><ChevronRight size={20} /></button>}
+      <div className="relative group">
+        {!isExpanded && showLeft && (
+          <button
+            onClick={() => scroll("left")}
+            className={`absolute -left-3 top-1/2 -translate-y-1/2 z-20 border shadow-xl p-2.5 rounded-full transition hover:scale-110 cursor-pointer ${isDark ? "bg-slate-900/90 text-white border-white/20 hover:bg-slate-800" : "bg-white/90 text-slate-800 border-slate-200 hover:bg-white"}`}
+          >
+            <ChevronLeft size={20} />
+          </button>
+        )}
+        {!isExpanded && showRight && (
+          <button
+            onClick={() => scroll("right")}
+            className={`absolute -right-3 top-1/2 -translate-y-1/2 z-20 border shadow-xl p-2.5 rounded-full transition hover:scale-110 cursor-pointer ${isDark ? "bg-slate-900/90 text-white border-white/20 hover:bg-slate-800" : "bg-white/90 text-slate-800 border-slate-200 hover:bg-white"}`}
+          >
+            <ChevronRight size={20} />
+          </button>
+        )}
 
-        <div ref={scrollRef} onScroll={checkScroll} className={`${isExpanded ? "flex flex-wrap justify-center gap-6" : "flex gap-6 overflow-x-auto scrollbar-hide px-10"}`}>
+        <div
+          ref={scrollRef}
+          onScroll={checkScroll}
+          className={`${
+            isExpanded
+              ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+              : "flex gap-6 overflow-x-auto scrollbar-hide py-2 px-1"
+          }`}
+        >
           {courses.map((course) => (
-            <div key={course._id} className="w-[280px] flex-shrink-0">
+            <div key={course._id} className={isExpanded ? "w-full" : "w-[300px] flex-shrink-0"}>
               <CourseCard
                 course={course}
-                selected={selected}
+                selectedIds={selectedIds}
                 onCompare={handleCompare}
-                onDetails={() => setActiveModal({ ...course, type: "details" })}
-onReviews={() => {
-    fetchReviews(course.id); // ✅ fetch reviews first
-    setActiveModal({ ...course, type: "reviews" }); // ✅ open review modal
-  }}
-                  isFeaturedSection={isFeaturedSection}
+                onDetails={() => setActiveModal({ type: "details", data: course })}
+                onReviews={() => {
+                  fetchReviews(course._id);
+                  setActiveModal({ type: "reviews", data: course });
+                }}
+                isFeaturedSection={isFeaturedSection}
+                isDark={isDark}
               />
             </div>
           ))}
@@ -506,49 +817,127 @@ onReviews={() => {
   );
 };
 
-/* ---------------- CARD ---------------- */
-const CourseCard = ({ course, onCompare, onDetails, onReviews, selected, isFeaturedSection }) => {
-  const isSelected = selected.some((c) => c._id === course._id);
+/* ---------------- COURSE CARD ---------------- */
+const CourseCard = ({ course, onCompare, onDetails, onReviews, selectedIds, isFeaturedSection, isDark }) => {
+  const isSelected = selectedIds.includes(course._id);
 
   return (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition">
-      <div className={`group h-40 ${course.color} p-5 relative flex flex-col justify-between text-white`}>
-        {isFeaturedSection && <span className="absolute top-0 left-0 bg-yellow-400 text-black text-xs px-2 py-1 rounded font-bold">⭐ Recommended</span>}
-        <h3 onClick={onDetails} className="text-lg mt-2 font-bold cursor-pointer group-hover:underline transition">{course.title}</h3>
-        <div className="absolute bottom-4 left-4 right-4 flex justify-between">
-          <div onClick={onReviews} className="bg-black/70 text-white rounded-full px-3 py-2 text-xs font-semibold shadow-lg opacity-40 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 cursor-pointer">See Reviews</div>
-          <div onClick={onDetails} className="bg-white text-black rounded-full px-4 py-2 text-sm font-semibold shadow-lg opacity-40 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 cursor-pointer">See Details</div>
+    <div className={`border rounded-2xl overflow-hidden shadow-lg transition-all flex flex-col justify-between group ${isDark ? "bg-slate-900/90 border-white/10 hover:shadow-2xl hover:border-purple-500/40" : "bg-white border-slate-200 hover:shadow-xl hover:border-purple-400/50"}`}>
+      <div>
+        {/* Banner Area */}
+        <div
+          className="h-36 p-4 relative flex flex-col justify-between"
+          style={{ backgroundColor: course.color ? `${course.color}${isDark ? '26' : '15'}` : (isDark ? "rgba(99, 102, 241, 0.15)" : "rgba(99, 102, 241, 0.08)") }}
+        >
+          <div className="flex justify-between items-start gap-1">
+            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${isDark ? "bg-slate-950/80 text-purple-300 border-purple-500/30" : "bg-white/80 text-purple-700 border-purple-300/50 shadow-sm"}`}>
+              {course.category}
+            </span>
+            {isFeaturedSection && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400 text-black shadow">
+                ★ Featured
+              </span>
+            )}
+          </div>
+
+          <div>
+            <h3
+              onClick={onDetails}
+              className={`text-base font-bold line-clamp-2 cursor-pointer transition ${isDark ? "text-white group-hover:text-purple-300" : "text-slate-900 group-hover:text-purple-700"}`}
+            >
+              {course.title}
+            </h3>
+            <p className={`text-xs mt-1 ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+              By <span className={`font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{course.instructor?.name}</span>
+            </p>
+          </div>
+
+          {/* Quick Hover Controls */}
+          <div className="absolute inset-x-3 bottom-3 flex justify-between gap-2 opacity-0 group-hover:opacity-100 transition duration-200">
+            <button
+              onClick={onReviews}
+              className={`flex-1 rounded-lg py-1.5 text-xs font-semibold backdrop-blur-md shadow border transition-colors ${isDark ? "bg-slate-950/90 hover:bg-slate-950 text-white border-white/10" : "bg-white/90 hover:bg-white text-slate-800 border-slate-200"}`}
+            >
+              Reviews
+            </button>
+            <button
+              onClick={onDetails}
+              className="flex-1 bg-purple-600 hover:bg-purple-500 text-white rounded-lg py-1.5 text-xs font-semibold shadow"
+            >
+              Details
+            </button>
+          </div>
+        </div>
+
+        {/* Content Specs */}
+        <div className="p-4 space-y-3">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span className="flex items-center gap-1">
+              <Clock size={13} className="text-slate-400" />
+              {course.duration?.totalHours || 0} Hours
+            </span>
+            <span>•</span>
+            <span className="flex items-center gap-1">
+              <Video size={13} className="text-slate-400" />
+              {course.duration?.totalLectures || 0} Lectures
+            </span>
+            <span>•</span>
+            <span>{course.level}</span>
+          </div>
+
+          {/* Price & Rating Row */}
+          <div className={`flex items-center justify-between pt-1 border-t ${isDark ? "border-white/5" : "border-slate-100"}`}>
+            <div>
+              <p className={`text-base font-extrabold ${isDark ? "text-white" : "text-slate-900"}`}>
+                {course.isPaid
+                  ? `${course.currency || "INR"} ${course.discountedPrice || course.originalPrice}`
+                  : "Free"}
+              </p>
+              {course.isPaid && course.discountedPrice > 0 && (
+                <p className="text-[10px] text-slate-500 line-through">
+                  {course.currency} {course.originalPrice}
+                </p>
+              )}
+            </div>
+
+            <div className="text-right">
+              <Stars rating={course.rating} />
+              <span className="text-[10px] text-slate-500">{course.numReviews || 0} reviews</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="p-4">
-        <div className="flex justify-between items-center mb-3">
-          <div className="flex items-center gap-4">
-            <div className="text-center">
-              <p className="text-lg font-bold text-gray-700">{course.chapters}</p>
-              <p className="text-[10px] text-gray-400 uppercase font-bold">Chapters</p>
-            </div>
-            <div className="h-8 w-[1px] bg-gray-200"></div>
-            <div className="text-center">
-              <p className="text-lg font-bold text-gray-700">{course.items}</p>
-              <p className="text-[10px] text-gray-400 uppercase font-bold">Items</p>
-            </div>
-          </div>
-
-          <button className="bg-green-500 text-white text-sm px-3 py-1 rounded-lg font-bold hover:scale-110 transition cursor-pointer">Buy {course.price}</button>
-        </div>
-
-        <div className="flex items-center justify-between mb-2">
-          <Stars rating={course.rating} />
-          <span className="text-xs text-gray-500">{course.reviews || 0} reviews</span>
-        </div>
-
+      {/* Compare & Outbound Action Bar */}
+      <div className="p-4 pt-0 space-y-2">
         <button
           onClick={() => onCompare(course)}
-          className={`w-full py-2 rounded-lg text-sm font-semibold transition hover:scale-105 cursor-pointer ${isSelected ? "bg-red-500 text-white" : "border border-gray-300 hover:border-blue-500 hover:text-blue-500"}`}
+          className={`w-full py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer border 
+          ${isSelected 
+            ? (isDark ? "bg-rose-500/20 text-rose-300 border-rose-500/30 hover:bg-rose-500/30" : "bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100") 
+            : (isDark ? "bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 hover:text-white" : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900")
+          }`}
         >
-          {isSelected ? "Remove from Compare" : "Add to Compare"}
+          {isSelected ? (
+            <>
+              <Check size={14} /> Added to Compare
+            </>
+          ) : (
+            "+ Add to Compare"
+          )}
         </button>
+
+        {course.links?.officialUrl && (
+          <a
+            href={course.links.officialUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="w-full py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 shadow-md transition"
+          >
+            <span>View Course</span>
+            <ExternalLink size={13} />
+          </a>
+        )}
       </div>
     </div>
   );

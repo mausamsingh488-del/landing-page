@@ -26,7 +26,7 @@ export default function BugBountyPage() {
     <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black text-white">
 
       {/* =====================================================
-          HEADER — NOT BLURRED
+          HEADER
           ===================================================== */}
       <div className="sticky top-0 z-[10000] bg-black border-b border-gray-800">
         <Header2 />
@@ -34,7 +34,6 @@ export default function BugBountyPage() {
 
       {/* =====================================================
           MAIN CONTENT
-          Only this area will be blurred
           ===================================================== */}
       <div className="relative">
 
@@ -151,82 +150,10 @@ export default function BugBountyPage() {
 
         </div>
 
-        {/* =====================================================
-            COMING SOON OVERLAY
-            IMPORTANT:
-            - Covers ONLY main content
-            - Does NOT cover Header
-            - Does NOT cover Footer
-            ===================================================== */}
-        <div
-          className="
-            absolute
-            inset-0
-            z-[100]
-            flex
-            items-center
-            justify-center
-            bg-black/45
-            backdrop-blur-[8px]
-          "
-        >
-          <div className="text-center px-8 max-w-xl">
-
-            {/* BADGE */}
-            <div
-              className="
-                inline-block
-                px-5 py-2
-                mb-5
-                rounded-full
-                bg-white/10
-                border border-white/25
-                text-xs
-                font-bold
-                tracking-[3px]
-                text-white
-              "
-            >
-              BUG BOUNTY PROGRAM
-            </div>
-
-            {/* TITLE */}
-            <h1
-              className="
-                text-5xl
-                md:text-7xl
-                font-extrabold
-                tracking-tight
-                text-white
-                drop-shadow-[0_4px_25px_rgba(0,0,0,0.8)]
-              "
-            >
-              Coming Soon
-            </h1>
-
-            {/* DESCRIPTION */}
-            <p
-              className="
-                mt-5
-                text-base
-                md:text-lg
-                leading-relaxed
-                text-white/70
-                max-w-lg
-                mx-auto
-              "
-            >
-              The 7CodeArena Bug Bounty Program is currently under development.
-              Stay tuned for security research opportunities and rewards.
-            </p>
-
-          </div>
-        </div>
-
       </div>
 
       {/* =====================================================
-          FOOTER — NOT BLURRED
+          FOOTER
           ===================================================== */}
       <div className="relative z-[10000] bg-black border-t border-gray-800">
         <Footer2 />

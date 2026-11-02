@@ -64,7 +64,7 @@ const SignupNoticeContent = () => (
 
 const SignupNoticeBar = () => {
   return (
-    <div className="bg-[#f8e4b3] mt-2 border-b border-[#f1d07c] text-black py-2 overflow-hidden w-full relative">
+    <div className="signup-notice-bar bg-[#f8e4b3] mt-2 border-b border-[#f1d07c] text-black py-2 overflow-hidden w-full relative">
       <div className="animate-marquee hover:[animation-play-state:paused]">
         <SignupNoticeContent />
         <SignupNoticeContent />

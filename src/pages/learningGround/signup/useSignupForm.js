@@ -146,6 +146,11 @@ export const useSignupForm = () => {
     mode: "onSubmit",
 
     reValidateMode: "onSubmit",
+
+    // --- SET DEFAULT AVATAR VALUE ---
+    defaultValues: {
+      avatar: "",
+    },
   });
 
   const username =
@@ -162,6 +167,9 @@ export const useSignupForm = () => {
 
   const state =
     watch("state", "");
+
+  const avatar =
+    watch("avatar");
 
   const strength =
     getPasswordStrength(password);
@@ -712,126 +720,115 @@ export const useSignupForm = () => {
   // Submit
   // --------------------------------------------------
 
-  const onSubmit =
-    async (data) => {
-      if (
-        usernameStatus === "taken"
-      ) {
+  const onSubmit = async (data) => {
+    // 1. INSTANT OFFLINE CHECK
+    if (!navigator.onLine) {
+      toast.error("You are currently offline. Please check your internet connection.");
+      return;
+    }
+
+    if (usernameStatus === "taken") {
+      setError("username", {
+        type: "manual",
+        message: "Username is already taken",
+      });
+      return;
+    }
+
+    if (emailStatus === "taken") {
+      setError("emailId", {
+        type: "manual",
+        message: "Email is already registered",
+      });
+      return;
+    }
+
+    if (availabilityError.username || availabilityError.emailId) {
+      if (availabilityError.username) {
         setError("username", {
           type: "manual",
-          message:
-            "Username is already taken",
+          message: availabilityError.username,
         });
-
-        return;
       }
-
-      if (
-        emailStatus === "taken"
-      ) {
+      if (availabilityError.emailId) {
         setError("emailId", {
           type: "manual",
-          message:
-            "Email is already registered",
+          message: availabilityError.emailId,
         });
+      }
+      return;
+    }
 
-        return;
+    if (usernameStatus === "checking" || emailStatus === "checking") {
+      toast.info("Please wait, checking availability...");
+      return;
+    }
+
+    try {
+      const user = await dispatch(registerUser(data)).unwrap();
+
+      const redirectTo = searchParams.get("redirectTo") || "/explore7";
+
+      if (redirectTo === "/game") {
+        navigate(`/game?code=${user.currentSession}`, { replace: true });
+      } else {
+        navigate(redirectTo, { replace: true });
       }
 
+      toast.success(`Account created! Welcome, ${user.username}`);
+
+      localStorage.setItem("login-event", Date.now().toString());
+      
+    } catch (err) {
+      // 1. Debugging ke liye console me print karo taaki exact backend error dikhe
+      console.error("Signup API Error:", err);
+
+      // 2. BACKEND/SERVER DOWN YA NETWORK ERROR CHECK
       if (
-        availabilityError.username ||
-        availabilityError.emailId
+        err?.message === "Network Error" || 
+        err?.message === "Failed to fetch" ||
+        err?.code === "ERR_NETWORK"
       ) {
-        if (
-          availabilityError.username
-        ) {
-          setError("username", {
-            type: "manual",
-            message:
-              availabilityError.username,
-          });
-        }
-
-        if (
-          availabilityError.emailId
-        ) {
-          setError("emailId", {
-            type: "manual",
-            message:
-              availabilityError.emailId,
-          });
-        }
-
-        return;
-      }
-
-      if (
-        usernameStatus ===
-          "checking" ||
-        emailStatus ===
-          "checking"
-      ) {
-        toast.info(
-          "Please wait, checking availability..."
-        );
-
-        return;
-      }
-
-      try {
-        const user =
-          await dispatch(
-            registerUser(data)
-          ).unwrap();
-
-        const redirectTo =
-          searchParams.get(
-            "redirectTo"
-          ) || "/explore7";
-
-        if (
-          redirectTo === "/game"
-        ) {
-          navigate(
-            `/game?code=${user.currentSession}`,
-            { replace: true }
-          );
+        toast.error("Unable to connect to the server. Please check your internet or try again later.");
+      } 
+      
+      // 3. 500 SERVER ERROR CHECK (Agar HTTP status code available ho)
+      else if (err?.status >= 500 || err?.code === "ERR_BAD_RESPONSE") {
+        toast.error("Internal Server Error. Our team is looking into it.");
+      } 
+      
+      // 4. FIELD-SPECIFIC ERROR (Backend validation errors)
+      else if (err?.field) {
+        setError(err.field, {
+          type: "manual",
+          message: err.message,
+        });
+      } 
+      
+      // 5. STRING ERROR (Yahan intercept karenge "Something went wrong" ko)
+      else if (typeof err === "string") {
+        if (err.toLowerCase().includes("something went wrong")) {
+          toast.error("Server Error: Unable to process request at this time.");
         } else {
-          navigate(
-            redirectTo,
-            { replace: true }
-          );
-        }
-
-        toast.success(
-          `Account created! Welcome, ${user.username}`
-        );
-      } catch (err) {
-        if (err?.field) {
-          setError(
-            err.field,
-            {
-              type: "manual",
-              message: err.message,
-            }
-          );
-        } else if (
-          typeof err === "string"
-        ) {
           toast.error(err);
-        } else if (
-          err?.message
-        ) {
-          toast.error(
-            err.message
-          );
-        } else {
-          toast.error(
-            "Signup failed"
-          );
         }
+      } 
+      
+      // 6. OBJECT ERROR MESSAGE (Yahan bhi intercept karenge)
+      else if (err?.message) {
+        if (err.message.toLowerCase().includes("something went wrong") || err.message.includes("500")) {
+          toast.error("Internal Server Error: The backend encountered a problem.");
+        } else {
+          toast.error(err.message);
+        }
+      } 
+      
+      // 7. FINAL FALLBACK
+      else {
+        toast.error("Internal Server Error. Please try again later.");
       }
-    };
+    }
+  };
 
   // --------------------------------------------------
   // UI validity
@@ -878,6 +875,7 @@ export const useSignupForm = () => {
     confirmPassword,
     emailId,
     state,
+    avatar, // <-- Expose avatar variable to hook consumers
 
     strength,
 

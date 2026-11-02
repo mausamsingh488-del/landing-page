@@ -46,9 +46,12 @@ const ProblemPage = () => {
   const editorRef = useRef(null);
   let { problemId } = useParams();
 
+  const [errorMsg, setErrorMsg] = useState(null); // Add error state
+
   useEffect(() => {
     const fetchProblem = async () => {
       setLoading(true);
+      setErrorMsg(null);
       try {
         const response = await axiosClient.get(
           `/problem/problemById/${problemId}`,
@@ -56,6 +59,11 @@ const ProblemPage = () => {
         setProblem(response.data);
       } catch (error) {
         console.error(error);
+        if (error.response && error.response.status === 403) {
+          setErrorMsg(error.response.data.message || "Locked! You must encounter this problem in Battle Arena first to view it.");
+        } else {
+          setErrorMsg("Failed to load problem. Please try again later.");
+        }
       } finally {
         setLoading(false);
       }
@@ -422,6 +430,28 @@ const ProblemPage = () => {
     return (
       <div className="flex justify-center items-center min-h-screen">
         <span className="loading loading-spinner loading-lg"></span>
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="flex flex-col min-h-screen bg-[#fafafa] text-gray-900">
+        <Header />
+        <div className=" mt-20 mb-20 flex-1 flex flex-col justify-center items-center px-4 text-center">
+          <div className="max-w-md p-8 bg-white shadow-xl rounded-2xl border border-gray-100">
+            <div className="text-4xl mb-4">🔒</div>
+            <h2 className="text-xl font-bold text-gray-800 mb-2">Access Restricted</h2>
+            <p className="text-gray-600 mb-6">{errorMsg}</p>
+            <button
+              onClick={() => navigate(-1)}
+              className="px-5 py-2.5 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 transition"
+            >
+              Go Back
+            </button>
+          </div>
+        </div>
+        <Footer />
       </div>
     );
   }

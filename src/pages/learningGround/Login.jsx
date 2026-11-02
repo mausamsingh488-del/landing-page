@@ -12,7 +12,6 @@ import {
 
 const Login = ({
   isModal = false,
-  onClose,
 }) => {
   const form =
     useLoginForm();
@@ -39,6 +38,7 @@ const Login = ({
   return (
     <div
       className="
+        auth-page
         min-h-screen
         flex
         flex-col

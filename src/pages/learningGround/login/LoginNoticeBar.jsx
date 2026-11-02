@@ -47,6 +47,7 @@ const LoginNoticeContent = () => (
 const LoginNoticeBar = () => {
   return (
     <div className="
+      login-notice-bar
       mt-2
       bg-[#f8e4b3]
       border-b

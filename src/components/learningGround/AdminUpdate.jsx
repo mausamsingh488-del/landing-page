@@ -6,220 +6,366 @@ import Header from './Header';
 import Footer from './Footer';
 
 const AdminUpdate = () => {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
 
-    const [problems, setProblems] = useState([]);
-    const [page, setPage] = useState(1);
-    const [hasMore, setHasMore] = useState(true);
+  const [problems, setProblems] = useState([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [totalProblems, setTotalProblems] = useState(0);
 
-    const [loading, setLoading] = useState(false);
-    const [initialLoading, setInitialLoading] = useState(true);
-    const [error, setError] = useState(null);
+  // Filters
+  const [search, setSearch] = useState('');
+  const [difficulty, setDifficulty] = useState('all');
+  const [stage, setStage] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
 
-    // ✅ FETCH FUNCTION
-    const fetchProblems = async () => {
-        if (loading || !hasMore) return;
+  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-        setLoading(true);
-        try {
-            const { data } = await axiosClient.get(
-                `/problem/getAllProblem?page=${page}&limit=20`
-            );
+  const abortControllerRef = useRef(null);
+  const isFetchingRef = useRef(false);
 
-            const newProblems = data.problems || [];
+  /* ───────────────────────────── */
+  /* 🔥 FETCH PROBLEMS API */
 
-            // 🔥 PREVENT DUPLICATES
-            setProblems(prev => {
-                const ids = new Set(prev.map(p => p._id));
-                const filtered = newProblems.filter(p => !ids.has(p._id));
-                return [...prev, ...filtered];
-            });
+  const fetchProblems = useCallback(async (currentPage, resetList = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    setLoading(true);
 
-            setHasMore(page < data.totalPages);
-            setError(null);
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
 
-        } catch (err) {
-            console.error(err);
-            setError('Failed to fetch problems');
-        } finally {
-            setLoading(false);
-            setInitialLoading(false);
-        }
-    };
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-    // ✅ LOAD ON PAGE CHANGE
-    useEffect(() => {
-        fetchProblems();
-    }, [page]);
+    try {
+      const queryParams = new URLSearchParams({
+        page: currentPage,
+        limit: 20,
+        sort: 'number'
+      });
 
-    // ✅ INTERSECTION OBSERVER
-    const observer = useRef();
+      if (difficulty !== 'all') queryParams.append('difficulty', difficulty);
+      if (stage !== 'all') queryParams.append('stage', stage);
+      if (statusFilter !== 'all') queryParams.append('status', statusFilter);
+      if (search.trim()) queryParams.append('search', search.trim());
 
-    const lastRowRef = useCallback(node => {
-        if (loading) return;
+      const { data } = await axiosClient.get(
+        `/problem/getAllProblem?${queryParams.toString()}`,
+        { signal: controller.signal }
+      );
 
-        if (observer.current) observer.current.disconnect();
+      const newProblems = data.problems || [];
 
-        observer.current = new IntersectionObserver(entries => {
-            if (entries[0].isIntersecting && hasMore) {
-                setPage(prev => prev + 1);
-            }
-        });
+      setProblems(prev => {
+        if (resetList) return newProblems;
+        const map = new Map(prev.map(p => [p._id, p]));
+        newProblems.forEach(p => map.set(p._id, p));
+        return Array.from(map.values());
+      });
 
-        if (node) observer.current.observe(node);
-    }, [loading, hasMore]);
+      setTotalProblems(data.totalProblems || 0);
+      setHasMore(currentPage < data.totalPages);
+      setError(null);
+    } catch (err) {
+      if (err.name !== 'CanceledError') {
+        console.error('Fetch Problem Error:', err);
+        setError(err.response?.data?.message || 'Failed to fetch problems');
+      }
+    } finally {
+      setLoading(false);
+      setInitialLoading(false);
+      isFetchingRef.current = false;
+    }
+  }, [difficulty, stage, statusFilter, search]);
 
-    // ✅ RETRY
-    const handleRetry = () => {
-        setError(null);
-        fetchProblems();
-    };
+  /* ───────────────────────────── */
+  /* 🔄 FILTER & QUERY RESETS */
 
-    // ✅ DIFFICULTY COLOR
-    const getDifficultyBadge = (difficulty) => {
-        switch (difficulty) {
-            case 'Basic': return 'badge-neutral';
-            case 'Easy': return 'badge-success';
-            case 'Medium': return 'badge-warning';
-            case 'Hard': return 'badge-error';
-            default: return 'badge-neutral';
-        }
-    };
+  useEffect(() => {
+    setPage(1);
+    setHasMore(true);
+    fetchProblems(1, true);
+  }, [fetchProblems]);
 
-    // ✅ INITIAL LOADER
-    if (initialLoading) {
-        return (
+  const loadMore = useCallback(() => {
+    if (!loading && hasMore && !isFetchingRef.current) {
+      setPage(prev => {
+        const nextPage = prev + 1;
+        fetchProblems(nextPage, false);
+        return nextPage;
+      });
+    }
+  }, [loading, hasMore, fetchProblems]);
+
+  /* ───────────────────────────── */
+  /* 👁️ INTERSECTION OBSERVER */
+
+  const observer = useRef();
+  const lastRowRef = useCallback((node) => {
+    if (loading) return;
+    if (observer.current) observer.current.disconnect();
+
+    observer.current = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && hasMore) {
+        loadMore();
+      }
+    });
+
+    if (node) observer.current.observe(node);
+  }, [loading, hasMore, loadMore]);
+
+  const getDifficultyBadge = (diff) => {
+    switch (diff) {
+      case 'Basic': return 'badge-neutral text-slate-300';
+      case 'Easy': return 'badge-success text-white';
+      case 'Medium': return 'badge-warning text-slate-900';
+      case 'Hard': return 'badge-error text-white';
+      default: return 'badge-neutral';
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+      <Header />
+
+      <main className="flex-1 bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 py-10">
+        <div className="container mx-auto px-6 max-w-7xl">
+          {/* HEADER BAR */}
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+            <div>
+              <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400">
+                Manage & Update Problems
+              </h1>
+              <p className="text-slate-400 text-sm mt-1">
+                Total problems in pool: <span className="font-semibold text-white">{totalProblems}</span>
+              </p>
+            </div>
+            <button
+              onClick={() => navigate(-1)}
+              className="btn btn-sm bg-white/10 hover:bg-white/20 text-white border-white/20"
+            >
+              Back
+            </button>
+          </div>
+
+          {/* FILTER CONTROLS */}
+          <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 mb-6 shadow-xl grid grid-cols-1 md:grid-cols-5 gap-4">
+            <input
+              type="text"
+              placeholder="Search title, tag or #ID..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input input-sm bg-white/10 border-white/15 text-white w-full placeholder-slate-400"
+            />
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="select select-sm bg-slate-800 border-white/15 text-white w-full"
+            >
+              <option value="all">All Statuses</option>
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+              <option value="in_review">In Review</option>
+              <option value="archived">Archived</option>
+            </select>
+
+            <select
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value)}
+              className="select select-sm bg-slate-800 border-white/15 text-white w-full"
+            >
+              <option value="all">All Difficulties</option>
+              <option value="Basic">Basic</option>
+              <option value="Easy">Easy</option>
+              <option value="Medium">Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+
+            <select
+              value={stage}
+              onChange={(e) => setStage(e.target.value)}
+              className="select select-sm bg-slate-800 border-white/15 text-white w-full"
+            >
+              <option value="all">All Stages (1-25)</option>
+              {[...Array(25)].map((_, i) => (
+                <option key={i + 1} value={i + 1}>Stage {i + 1}</option>
+              ))}
+            </select>
+
+            <button
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('all');
+                setDifficulty('all');
+                setStage('all');
+              }}
+              className="btn btn-sm bg-white/10 hover:bg-white/20 text-slate-300 border-white/15"
+            >
+              Reset Filters
+            </button>
+          </div>
+
+          {/* INITIAL LOADER */}
+          {initialLoading ? (
             <div className="flex justify-center items-center h-64">
-                <span className="loading loading-spinner loading-lg"></span>
+              <span className="loading loading-spinner loading-lg text-purple-400"></span>
             </div>
-        );
-    }
-
-    // ✅ ERROR UI
-    if (error && problems.length === 0) {
-        return (
-            <div className="alert alert-error shadow-lg my-4">
-                <span>{error}</span>
-                <button onClick={handleRetry} className="btn btn-sm ml-4">
-                    Retry
-                </button>
+          ) : error && problems.length === 0 ? (
+            <div className="bg-red-500/20 border border-red-500/40 rounded-xl p-4 text-center my-4">
+              <p className="text-red-300 mb-2">{error}</p>
+              <button
+                onClick={() => fetchProblems(1, true)}
+                className="btn btn-xs bg-red-600 hover:bg-red-500 text-white border-none"
+              >
+                Retry
+              </button>
             </div>
-        );
-    }
-
-    return (
-  <div className="min-h-screen flex flex-col">
-
-    {/* 🔹 HEADER */}
-    <Header />
-
-    {/* 🔹 MAIN WITH GRADIENT */}
-    <div className="flex-1 bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white">
-
-      <div className="container mx-auto p-6">
-
-        {/* HEADER */}
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold">Manage Problems</h1>
-          <button
-            onClick={() => navigate(-1)}
-            className="btn btn-sm bg-white/10 text-white border border-white/20 hover:bg-white/20"
-          >
-            Back
-          </button>
-        </div>
-
-        {/* TABLE */}
-        <div className="overflow-x-auto rounded-xl border border-white/20 bg-white/10 backdrop-blur-lg shadow-xl">
-          <table className="table w-full text-white">
-
-            <thead className="bg-white/10 text-gray-300">
-              <tr>
-                <th>#</th>
-                <th>Title</th>
-                <th>Stage</th>
-                <th>Difficulty</th>
-                <th>Tags</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {problems.map((problem, index) => {
-                const isLast = index === problems.length - 1;
-
-                return (
-                  <tr
-                    key={problem._id}
-                    ref={isLast ? lastRowRef : null}
-                    className="hover:bg-white/10 transition"
-                  >
-                    <th>{index + 1}</th>
-
-                    <td className="font-medium">
-                      {problem.title}
-                    </td>
-
-                    {/* STAGE */}
-                    <td>
-                      <span className="badge badge-outline text-white border-white/30">
-                        {problem.stage || '-'}
-                      </span>
-                    </td>
-
-                    {/* DIFFICULTY */}
-                    <td>
-                      <span className={`badge ${getDifficultyBadge(problem.difficulty)}`}>
-                        {problem.difficulty}
-                      </span>
-                    </td>
-
-                    {/* TAG */}
-                    <td>
-                      <span className="badge badge-outline text-white border-white/30">
-                        {problem.tags}
-                      </span>
-                    </td>
-
-                    {/* ACTION */}
-                    <td>
-                      <NavLink
-                        to={`/admin/update/problem/${problem._id}`}
-                        className="btn btn-sm bg-blue-600 text-white hover:scale-105 transition"
-                      >
-                        Update
-                      </NavLink>
-                    </td>
+          ) : (
+            /* PROBLEMS TABLE */
+            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl">
+              <table className="table w-full text-slate-200">
+                <thead className="bg-white/10 text-slate-300 text-xs uppercase tracking-wider">
+                  <tr>
+                    <th>#ID</th>
+                    <th>Title & Stage</th>
+                    <th>Difficulty</th>
+                    <th>Status & Arena</th>
+                    <th>Topic Tags</th>
+                    <th>Action</th>
                   </tr>
-                );
-              })}
-            </tbody>
+                </thead>
 
-          </table>
+                <tbody className="divide-y divide-white/5">
+                  {problems.map((problem, index) => {
+                    const isLast = index === problems.length - 1;
+                    const status = problem.status || 'published';
+
+                    return (
+                      <tr
+                        key={problem._id}
+                        ref={isLast ? lastRowRef : null}
+                        className="hover:bg-white/5 transition"
+                      >
+                        {/* PROBLEM NUMBER */}
+                        <td className="font-mono text-purple-300 font-bold">
+                          #{problem.problemNumber || '—'}
+                        </td>
+
+                        {/* TITLE & STAGE */}
+                        <td>
+                          <div className="font-semibold text-white">{problem.title}</div>
+                          <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
+                            <span className="badge badge-xs bg-purple-500/20 text-purple-300 border-purple-500/30">
+                              Stage {problem.stage}
+                            </span>
+                            <span>•</span>
+                            <span>{problem.points || 10} Points</span>
+                          </div>
+                        </td>
+
+                        {/* DIFFICULTY */}
+                        <td>
+                          <span className={`badge badge-sm font-semibold ${getDifficultyBadge(problem.difficulty)}`}>
+                            {problem.difficulty}
+                          </span>
+                        </td>
+
+                        {/* PUBLICATION STATUS & ARENA READINESS */}
+                        <td>
+                          <div className="flex flex-col gap-1 items-start">
+                            <span
+                              className={`badge badge-xs font-semibold uppercase tracking-wider ${
+                                status === 'published'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                  : status === 'in_review'
+                                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                  : status === 'draft'
+                                  ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
+                                  : 'bg-slate-700 text-slate-400 border-slate-600'
+                              }`}
+                            >
+                              {status === 'published'
+                                ? '● Published'
+                                : status === 'in_review'
+                                ? '● In Review'
+                                : status === 'draft'
+                                ? '○ Draft'
+                                : '○ Archived'}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {problem.isBattleReady ? '⚔️ Arena Ready' : '🔒 Matchmaking Off'}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* TOPIC TAGS */}
+                        <td>
+                          <div className="flex flex-wrap gap-1 max-w-xs">
+                            {(Array.isArray(problem.tags) ? problem.tags : [problem.tags])
+                              .slice(0, 3)
+                              .map((tag, tIdx) => (
+                                <span
+                                  key={tIdx}
+                                  className="badge badge-xs bg-white/10 text-slate-300 border-white/15"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            {Array.isArray(problem.tags) && problem.tags.length > 3 && (
+                              <span className="text-[10px] text-slate-400">
+                                +{problem.tags.length - 3}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* ACTION */}
+                        <td>
+                          <NavLink
+                            to={`/admin/update/problem/${problem._id}`}
+                            className="btn btn-xs bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white border-none shadow-md transition"
+                          >
+                            Edit Problem
+                          </NavLink>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {problems.length === 0 && !loading && (
+                <div className="text-center py-12 text-slate-400">
+                  No problems found matching the selected filters.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* INFINITE SCROLL LOADING SPINNER */}
+          {loading && !initialLoading && (
+            <div className="flex justify-center py-6">
+              <span className="loading loading-spinner text-purple-400"></span>
+            </div>
+          )}
+
+          {/* END OF LIST NOTICE */}
+          {!hasMore && problems.length > 0 && !loading && (
+            <div className="text-center py-6 text-slate-500 text-xs uppercase tracking-widest">
+              All problems loaded ({totalProblems})
+            </div>
+          )}
         </div>
+      </main>
 
-        {/* LOADING */}
-        {loading && (
-          <div className="flex justify-center py-4">
-            <span className="loading loading-spinner loading-md"></span>
-          </div>
-        )}
-
-        {/* END */}
-        {!hasMore && (
-          <div className="text-center py-4 text-gray-400 text-sm">
-            No more problems
-          </div>
-        )}
-
-      </div>
+      <Footer />
     </div>
-
-    {/* 🔹 FOOTER */}
-    <Footer />
-
-  </div>
-);
+  );
 };
 
 export default AdminUpdate;

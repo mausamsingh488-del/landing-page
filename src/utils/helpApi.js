@@ -1,5 +1,9 @@
 import axiosClient from "./axiosClient";
 
+// ==========================================
+// PUBLIC / USER API METHODS
+// ==========================================
+
 export const fetchArticles = async () => {
   const res = await axiosClient.get("/help/getallarticle");
   return res.data;
@@ -27,5 +31,24 @@ export const fetchPromotedArticles = async () => {
 
 export const markHelpful = async (slug, helpful = true) => {
   const res = await axiosClient.post("/help/helpful", { slug, helpful });
+  return res.data;
+};
+
+// ==========================================
+// ADMIN MUTATION API METHODS (NEW)
+// ==========================================
+
+export const createArticle = async (articleData) => {
+  const res = await axiosClient.post("/help/createarticle", articleData);
+  return res.data;
+};
+
+export const updateArticle = async (id, articleData) => {
+  const res = await axiosClient.put(`/help/updatearticle/${id}`, articleData);
+  return res.data;
+};
+
+export const deleteArticle = async (id) => {
+  const res = await axiosClient.delete(`/help/deletearticle/${id}`);
   return res.data;
 };

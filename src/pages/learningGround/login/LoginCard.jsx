@@ -54,12 +54,13 @@ const LoginCard = ({
 
     location,
 
-    handleSocialLoginDevelopment,
+    handleFollowOnLoginDevelopment,
   } = form;
 
   return (
     <div
       className={`
+        login-card
         card
         w-full
         max-w-sm
@@ -170,13 +171,15 @@ const LoginCard = ({
             w-full
             mt-3
           ">
+            <div className="relative w-full">
             <input
               type="text"
-              placeholder="Username or E-mail*"
+              placeholder=" "
               className={`
                 input
                 input-bordered
                 w-full
+                peer
 
                 ${
                   errors.userNameOrEmail
@@ -206,6 +209,28 @@ const LoginCard = ({
                 "userNameOrEmail"
               )}
             />
+              <span
+                aria-hidden="true"
+                className="
+                  pointer-events-none
+                  absolute
+                  left-4
+                  top-1/2
+                  -translate-y-1/2
+                  text-sm
+                  text-gray-400
+                  transition-opacity
+                  duration-200
+                  peer-focus:opacity-0
+                  peer-[:not(:placeholder-shown)]:opacity-0
+                "
+              >
+                Username or E-mail
+                <span className="text-red-500">
+                  *
+                </span>
+              </span>
+            </div>
 
             <div className="
               w-full
@@ -239,7 +264,7 @@ const LoginCard = ({
             mt-3
           ">
 
-            <div className="
+            <div             className="
               relative
               w-full
             ">
@@ -250,12 +275,13 @@ const LoginCard = ({
                     ? "text"
                     : "password"
                 }
-                placeholder="Password*"
+                placeholder=" "
                 className={`
                   input
                   input-bordered
                   w-full
                   pr-10
+                  peer
 
                   ${
                     errors.password
@@ -285,6 +311,31 @@ const LoginCard = ({
                   "password"
                 )}
               />
+
+              <span
+                aria-hidden="true"
+                className="
+                  pointer-events-none
+                  absolute
+                  left-4
+                  right-10
+                  top-1/2
+                  -translate-y-1/2
+                  truncate
+                  text-left
+                  text-sm
+                  text-gray-400
+                  transition-opacity
+                  duration-200
+                  peer-focus:opacity-0
+                  peer-[:not(:placeholder-shown)]:opacity-0
+                "
+              >
+                Password
+                <span className="text-red-500">
+                  *
+                </span>
+              </span>
 
               <button
                 type="button"
@@ -345,6 +396,7 @@ const LoginCard = ({
             flex-col
             items-center
             relative
+            turnstile-container
             w-[300px]
             h-[65px]
             mx-auto
@@ -435,24 +487,26 @@ const LoginCard = ({
 
           {/* REMEMBER ME */}
 
-          <div className="form-control">
+          <div className="form-control mt-1">
 
             <label className="
               label
               cursor-pointer
               justify-start
-              gap-1
+              gap-2.5
+              py-1.5
+              min-h-11
+              w-fit
             ">
 
               <input
                 type="checkbox"
                 className="
+                  remember-checkbox
                   checkbox
                   checkbox-sm
-                  checkbox-primary
                   border-gray-400
-                  [--chkbg:theme(colors.gray.700)]
-                  [--chkfg:white]
+                  shrink-0
                 "
                 {...register(
                   "rememberMe"
@@ -463,6 +517,7 @@ const LoginCard = ({
                 label-text
                 text-gray-800
                 text-sm
+                leading-none
               ">
                 Remember me
               </span>
@@ -636,7 +691,7 @@ const LoginCard = ({
         </div>
 
         {/* -------------------------------- */}
-        {/* SOCIAL TITLE */}
+        {/* Follow us On TITLE */}
         {/* -------------------------------- */}
 
         <div className="
@@ -651,12 +706,12 @@ const LoginCard = ({
         </div>
 
         {/* -------------------------------- */}
-        {/* SOCIAL BUTTONS */}
+        {/* Follow us On BUTTONS */}
         {/* -------------------------------- */}
 
         <LoginSocialLogin
           onDevelopment={
-            handleSocialLoginDevelopment
+            handleFollowOnLoginDevelopment
           }
         />
 

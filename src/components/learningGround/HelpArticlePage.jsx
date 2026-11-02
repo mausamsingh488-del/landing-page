@@ -4,7 +4,7 @@ import {
   fetchArticleBySlug,
   fetchArticlesByCategory,
   markHelpful,
-} from "../../utils/helpApi";
+} from "../../utils/helpApi"; // Updated to match your helpService path
 import Header2 from "./Header";
 import Footer2 from "./Footer";
 
@@ -30,13 +30,23 @@ export default function HelpArticle() {
 
   // fetch article
   useEffect(() => {
-    fetchArticleBySlug(slug).then(setArticle);
+    fetchArticleBySlug(slug)
+      .then((res) => {
+        const data = res?.data || res;
+        setArticle(data);
+      })
+      .catch((err) => console.error("Failed to fetch article:", err));
   }, [slug]);
 
   // fetch sidebar + related
   useEffect(() => {
     if (article?.category) {
-      fetchArticlesByCategory(article.category).then(setCategoryArticles);
+      fetchArticlesByCategory(article.category)
+        .then((res) => {
+          const list = res?.data || res || [];
+          setCategoryArticles(list);
+        })
+        .catch((err) => console.error("Failed to fetch category articles:", err));
     }
   }, [article]);
 
@@ -49,9 +59,13 @@ export default function HelpArticle() {
   const handleFeedback = async (isHelpful) => {
     if (feedbackGiven) return;
 
-    await markHelpful(article.slug, isHelpful);
-    localStorage.setItem(`helped_${slug}`, true);
-    setFeedbackGiven(true);
+    try {
+      await markHelpful(article.slug, isHelpful);
+      localStorage.setItem(`helped_${slug}`, "true");
+      setFeedbackGiven(true);
+    } catch (err) {
+      console.error("Failed to submit feedback:", err);
+    }
   };
 
   if (!article) return <p className="text-center mt-10">Loading...</p>;
@@ -93,7 +107,7 @@ export default function HelpArticle() {
 
         {/* 🔥 Main Content */}
         <div className="flex-1 px-4 py-10">
-          <div className="max-w-4xl mx-auto">
+          <div className="max-w-4xl mx-auto bg-white p-8 rounded-2xl shadow-xs border border-gray-100">
 
             {/* ✅ Breadcrumb */}
             <div className="text-sm text-gray-500 mb-4 flex items-center gap-1">
@@ -120,12 +134,12 @@ export default function HelpArticle() {
 
             {/* Content */}
             <div
-              className="prose max-w-none"
+              className="prose max-w-none text-gray-700 leading-relaxed"
               dangerouslySetInnerHTML={{ __html: article.content }}
             />
 
             {/* 🔥 Helpful / Not Helpful */}
-            <div className="mt-10 border-t pt-6 text-center">
+            <div className="mt-12 border-t pt-6 text-center">
               {!feedbackGiven ? (
                 <>
                   <p className="mb-3 font-medium text-gray-700">
@@ -135,14 +149,14 @@ export default function HelpArticle() {
                   <div className="flex justify-center gap-4">
                     <button
                       onClick={() => handleFeedback(true)}
-                      className="px-4 py-2 bg-green-100 hover:bg-green-200 rounded"
+                      className="px-5 py-2.5 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 rounded-xl font-medium transition cursor-pointer"
                     >
                       👍 Yes
                     </button>
 
                     <button
                       onClick={() => handleFeedback(false)}
-                      className="px-4 py-2 bg-red-100 hover:bg-red-200 rounded"
+                      className="px-5 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl font-medium transition cursor-pointer"
                     >
                       👎 No
                     </button>
@@ -156,12 +170,12 @@ export default function HelpArticle() {
             </div>
 
             {/* 🔥 Related Articles */}
-            <div className="mt-10 border-t pt-6">
-              <h3 className="text-lg font-semibold mb-3">
+            <div className="mt-12 border-t pt-6">
+              <h3 className="text-lg font-semibold mb-3 text-gray-800">
                 Related Articles
               </h3>
 
-              <ul className="space-y-2">
+              <ul className="space-y-2.5">
                 {categoryArticles
                   .filter((a) => a.slug !== article.slug)
                   .slice(0, 5)
@@ -169,7 +183,7 @@ export default function HelpArticle() {
                     <li key={a._id}>
                       <Link
                         to={`/help/${a.slug}`}
-                        className="text-blue-600 hover:underline"
+                        className="text-blue-600 hover:underline font-medium text-sm"
                       >
                         {a.title}
                       </Link>

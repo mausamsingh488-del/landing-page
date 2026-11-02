@@ -100,6 +100,18 @@ const experience = useGameStore((state) => state.experience);
 const xpToNextLevel = useGameStore((state) => state.xpToNextLevel);
 const fetchUserData = useGameStore((state) => state.fetchUserData);
 
+const [sparkle, setSparkle] = useState(false);
+
+useEffect(() => {
+  const interval = setInterval(() => {
+    setSparkle(true);
+    // 1 second ke baad sparkle effect hata denge taaki wo dobara 5 sec baad trigger ho sake
+    setTimeout(() => setSparkle(false), 1000);
+  }, 5000);
+
+  return () => clearInterval(interval);
+}, []);
+
   // 3. Sync with Backend on Mount
 useEffect(() => {
   if (!user) return;
@@ -268,20 +280,25 @@ useEffect(() => {
     loading ? (
       <Loader2 size={20} className="animate-spin" />
     ) : (
-      <div className="flex items-center"> 
-        <img 
-          src="/coinImage2.webp" 
-          alt="Coins" 
-          className="w-23 h-26 object-contain" 
+      <div className="relative flex flex-col items-center"> 
+        {/* Background Yellow Sparkle / Glow Effect (Har 5 second me trigger hoga) */}
+        <div 
+          className={`absolute inset-0 m-auto w-12 h-12 bg-yellow-400 rounded-full blur-md pointer-events-none transition-all duration-700 ${
+            sparkle ? "opacity-90 scale-125" : "opacity-0 scale-75"
+          }`} 
         />
-        {/* We put the value inside the icon div to force it to the right of the image */}
-        <span className="font-bold text-white">
+
+        <img 
+          src="/coin/coin.svg" 
+          alt="Coins" 
+          className="relative z-10 w-15 h-11 object-contain"  
+        />
+        <span className="relative z-10 font-bold text-white text-s">
           {coins.toLocaleString()}
         </span>
       </div>
     )
   } 
-  // Leave label empty if the component's internal layout is vertical
   label="" 
   plus 
   onClick={() => openOverlay("COIN")} 
