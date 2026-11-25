@@ -13,7 +13,9 @@ import {
   ShieldCheck, 
   MessageSquare,
   Sparkles,
-  Tag
+  Tag,
+  Search,
+  SlidersHorizontal
 } from "lucide-react";
 import axiosClient from "../../utils/axiosClient";
 import { Helmet } from "react-helmet-async";
@@ -47,6 +49,18 @@ export default function CoursePage() {
   const [expandedSections, setExpandedSections] = useState({});
   const [comparisonData, setComparisonData] = useState([]);
   const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [priceFilter, setPriceFilter] = useState("all");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [levelFilter, setLevelFilter] = useState("all");
+  const [languageFilter, setLanguageFilter] = useState("all");
+  const [formatFilter, setFormatFilter] = useState("all");
+  const [ratingFilter, setRatingFilter] = useState("all");
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [extraFilters, setExtraFilters] = useState({});
 
   // Review states
   const [userRating, setUserRating] = useState(5);
@@ -202,8 +216,36 @@ export default function CoursePage() {
     }
   };
 
-  const categories = [...new Set(courses.map((c) => c.category))];
-  const featuredCourses = courses.filter((c) => c.featured);
+  const query = searchQuery.trim().toLowerCase();
+  const priceRangeInvalid = (minPrice !== "" && Number(minPrice) < 0) || (maxPrice !== "" && Number(maxPrice) < 0) || (minPrice !== "" && maxPrice !== "" && Number(minPrice) > Number(maxPrice));
+  const hasPriceRange = minPrice !== "" || maxPrice !== "";
+  const filteredCourses = courses.filter((course) => {
+    const matchesSearch = [course.title, course.instructor?.name, course.category]
+      .some((value) => String(value || "").toLowerCase().includes(query));
+    const matchesPriceType = priceFilter === "all" || (priceFilter === "paid" ? course.isPaid === true : course.isPaid === false);
+    const discount = Number(course.discountedPrice);
+    const rawPrice = discount > 0 ? course.discountedPrice : course.originalPrice;
+    const price = rawPrice === "" || rawPrice == null ? NaN : Number(rawPrice);
+    const matchesRange = priceFilter === "free" || !hasPriceRange || course.isPaid === false || (course.isPaid === true && String(course.currency || "INR").toUpperCase() === "INR" && Number.isFinite(price) && price >= 0 && (minPrice === "" || price >= Number(minPrice)) && (maxPrice === "" || price <= Number(maxPrice)));
+    const matchesPrice = matchesPriceType && (priceFilter === "free" || !priceRangeInvalid) && matchesRange;
+    const courseLevel = String(course.level || "").trim().toLowerCase();
+    const matchesLevel = levelFilter === "all" || courseLevel === levelFilter.toLowerCase() || courseLevel === "all levels";
+    const matchesLanguage = languageFilter === "all" || String(course.language || "").split(/\s*[,/+]\s*/).some((language) => language.trim().toLowerCase() === languageFilter.toLowerCase());
+    const matchesFormat = formatFilter === "all" || course.format?.trim().toLowerCase() === formatFilter.toLowerCase();
+    const matchesRating = ratingFilter === "all" || Number(course.rating) >= Number(ratingFilter);
+    const matchesExtras = (!extraFilters.doubt || course.support?.hasDoubtSupport === true) &&
+      (!extraFilters.ta || course.support?.hasLiveTaSessions === true) &&
+      (!extraFilters.placement || course.careerServices?.placementAssistance === true) &&
+      (!extraFilters.interviews || course.careerServices?.hasMockInterviews === true) &&
+      (!extraFilters.resume || course.careerServices?.hasResumeReview === true) &&
+      (!extraFilters.refund || course.refundPolicy?.hasRefund === true);
+    return matchesSearch && matchesPrice && matchesLevel && matchesLanguage && matchesFormat && matchesRating && matchesExtras;
+  });
+  const availableLanguages = ["Hindi", "English", ...courses.flatMap((course) => String(course.language || "").split(/\s*[,/+]\s*/)).map((language) => language.trim()).filter(Boolean)].filter((language, index, languages) => languages.findIndex((item) => item.toLowerCase() === language.toLowerCase()) === index);
+  const categoryOptions = [...new Set(courses.map((course) => course.category).filter(Boolean))];
+  const visibleCourses = selectedCategory === null ? filteredCourses : filteredCourses.filter((course) => course.category === selectedCategory);
+  const categories = [...new Set(visibleCourses.map((c) => c.category).filter(Boolean))];
+  const featuredCourses = visibleCourses.filter((c) => c.featured);
   const isFeaturedExpanded = expandedSections["featured"];
   const displayedFeatured = isFeaturedExpanded ? featuredCourses : featuredCourses.slice(0, 7);
 
@@ -265,14 +307,47 @@ export default function CoursePage() {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           {/* HEADER HERO */}
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-purple-500 via-pink-500 to-indigo-500 bg-clip-text text-transparent">
-              Find & Compare The Best Tech Courses
+          <div className="text-center max-w-5xl mx-auto mb-12">
+            <h1 className={`text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight ${isDark ? "text-slate-50" : "text-[#0b174f]"}`}>
+              <span className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">Find &amp; Compare</span>{" "}
+              The Best Tech Courses
             </h1>
-            <p className={`mt-3 text-sm sm:text-base transition-colors ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+            <p className={`mt-3 text-sm sm:text-base transition-colors ${isDark ? "text-slate-300" : "text-slate-500"}`}>
               Transparent side-by-side evaluations of syllabus, instructor credentials, doubt support, project depth, and cost-per-hour.
             </p>
+            <form className="mt-6 mx-auto flex max-w-2xl gap-2" onSubmit={(event) => { event.preventDefault(); setSearchQuery(searchText); }}>
+              <div className="flex min-w-0 flex-1 items-center rounded-xl border border-slate-200 bg-white shadow-sm focus-within:ring-2 focus-within:ring-violet-400">
+                <Search size={19} className="ml-4 shrink-0 text-slate-500" aria-hidden="true" />
+                <input type="search" aria-label="Search courses" placeholder="Search for courses, topics, or instructors..." value={searchText} onChange={(event) => { setSearchText(event.target.value); if (!event.target.value) setSearchQuery(""); }} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-500" />
+                <button type="button" aria-label="Course filters" aria-expanded={showFilters} aria-controls="course-filters" onClick={() => setShowFilters((open) => !open)} className="border-l border-slate-200 px-4 py-3 text-slate-600 hover:text-violet-700">
+                  <SlidersHorizontal size={19} aria-hidden="true" />
+                </button>
+              </div>
+              <button type="submit" className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-violet-700">Search</button>
+            </form>
+            {showFilters && (
+              <div id="course-filters" className={`mx-auto mt-3 flex max-w-2xl flex-wrap items-end gap-3 rounded-xl border p-4 text-left text-sm ${isDark ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"}`}>
+                <label className="flex flex-1 flex-col gap-1">Price<select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All prices</option><option value="free">Free</option><option value="paid">Paid</option></select></label>
+                {priceFilter !== "free" && <div className="w-full"><div className="flex flex-wrap gap-3"><label className="flex min-w-[130px] flex-1 flex-col gap-1">Min price (₹)<input type="number" min="0" step="any" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} aria-invalid={priceRangeInvalid} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900" placeholder="No minimum" /></label><label className="flex min-w-[130px] flex-1 flex-col gap-1">Max price (₹)<input type="number" min="0" step="any" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} aria-invalid={priceRangeInvalid} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900" placeholder="No maximum" /></label></div><p className={`mt-2 text-xs ${isDark ? "text-slate-300" : "text-slate-600"}`}>Range applies to paid INR courses.{priceFilter === "all" ? " Free courses remain visible." : ""}</p>{priceRangeInvalid && <p role="alert" className="mt-1 text-xs text-red-500">Enter non-negative prices and ensure minimum is not greater than maximum.</p>}</div>}
+                <label className="flex min-w-[140px] flex-1 flex-col gap-1">Level<select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All levels</option>{["Beginner", "Intermediate", "Advanced"].map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
+                <label className="flex min-w-[140px] flex-1 flex-col gap-1">Language<select value={languageFilter} onChange={(event) => setLanguageFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All languages</option>{availableLanguages.map((language) => <option key={language} value={language}>{language}</option>)}</select></label>
+                <label className="flex min-w-[180px] flex-1 flex-col gap-1">Format<select value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All formats</option>{["Self-Paced (Recorded)", "Live Cohort", "Hybrid (Live + Recorded)", "Bootcamp"].map((format) => <option key={format} value={format}>{format}</option>)}</select></label>
+                <label className="flex flex-1 flex-col gap-1">Rating<select value={ratingFilter} onChange={(event) => setRatingFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All ratings</option><option value="4">4 stars &amp; above</option><option value="3">3 stars &amp; above</option></select></label>
+                <fieldset className="w-full border-t border-slate-300/30 pt-3"><legend className="font-semibold">Support &amp; community</legend><div className="flex flex-wrap gap-4 mt-2">{[["doubt", "Doubt support"], ["ta", "Live 1:1 TA sessions"]].map(([key, label]) => <label key={key} className="flex items-center gap-2"><input type="checkbox" checked={!!extraFilters[key]} onChange={(event) => setExtraFilters((previous) => ({ ...previous, [key]: event.target.checked }))} />{label}</label>)}</div></fieldset>
+                <fieldset className="w-full border-t border-slate-300/30 pt-3"><legend className="font-semibold">Career services</legend><div className="mt-2 flex flex-wrap gap-4">{[["placement", "Placement assistance"], ["interviews", "Mock interviews"], ["resume", "Resume reviews"]].map(([key, label]) => <label key={key} className="flex items-center gap-2"><input type="checkbox" checked={!!extraFilters[key]} onChange={(event) => setExtraFilters((previous) => ({ ...previous, [key]: event.target.checked }))} />{label}</label>)}</div></fieldset>
+                <fieldset className="w-full border-t border-slate-300/30 pt-3"><legend className="font-semibold">Refund policy</legend><label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={!!extraFilters.refund} onChange={(event) => setExtraFilters((previous) => ({ ...previous, refund: event.target.checked }))} />Money-back guarantee</label></fieldset>
+                <button type="button" onClick={() => { setPriceFilter("all"); setMinPrice(""); setMaxPrice(""); setLevelFilter("all"); setLanguageFilter("all"); setFormatFilter("all"); setRatingFilter("all"); setExtraFilters({}); }} className="rounded-lg px-3 py-2 font-semibold text-violet-500 hover:underline">Clear filters</button>
+              </div>
+            )}
           </div>
+
+          {courses.length > 0 && (
+            <nav aria-label="Course categories" className="mb-8 flex gap-2 overflow-x-auto pb-2">
+              <button type="button" aria-pressed={selectedCategory === null} onClick={() => setSelectedCategory(null)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${selectedCategory === null ? "border-violet-600 bg-violet-600 text-white" : isDark ? "border-slate-600 text-slate-200 hover:border-violet-400" : "border-slate-300 bg-white text-slate-700 hover:border-violet-400"}`}>All Courses ({filteredCourses.length})</button>
+              {categoryOptions.map((category) => <button key={category} type="button" aria-pressed={selectedCategory === category} onClick={() => setSelectedCategory(category)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${selectedCategory === category ? "border-violet-600 bg-violet-600 text-white" : isDark ? "border-slate-600 text-slate-200 hover:border-violet-400" : "border-slate-300 bg-white text-slate-700 hover:border-violet-400"}`}>{category} ({filteredCourses.filter((course) => course.category === category).length})</button>)}
+            </nav>
+          )}
+          {courses.length > 0 && visibleCourses.length === 0 && <p role="status" className="mb-10 text-center text-sm text-slate-500">No courses found. Try a different search, category or filter.</p>}
 
           {/* FEATURED COURSES */}
           {featuredCourses.length > 0 && (
@@ -294,7 +369,7 @@ export default function CoursePage() {
 
           {/* CATEGORY SECTIONS */}
           {categories.map((cat) => {
-            const allCourses = courses.filter((c) => c.category === cat);
+            const allCourses = visibleCourses.filter((c) => c.category === cat);
             const isExpanded = expandedSections[cat];
             const displayed = isExpanded ? allCourses : allCourses.slice(0, 7);
 
