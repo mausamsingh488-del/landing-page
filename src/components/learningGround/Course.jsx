@@ -4,6 +4,7 @@ import Footer2 from "./Footer";
 import { 
   ChevronLeft, 
   ChevronRight, 
+  ChevronDown,
   Check, 
   X, 
   ExternalLink, 
@@ -13,7 +14,9 @@ import {
   ShieldCheck, 
   MessageSquare,
   Sparkles,
-  Tag
+  Tag,
+  Search,
+  SlidersHorizontal
 } from "lucide-react";
 import axiosClient from "../../utils/axiosClient";
 import { Helmet } from "react-helmet-async";
@@ -39,14 +42,92 @@ const Stars = ({ rating = 0 }) => {
   );
 };
 
+/* ---------------- VALUE DISPLAY HELPERS ---------------- */
+const formatHours = (hours, unit = "Hours") => {
+  const val = Number(hours);
+  return Number.isFinite(val) && val > 0 ? `${val} ${unit}` : "Not specified";
+};
+
+const formatLectures = (lectures, unit = "Lectures") => {
+  const val = Number(lectures);
+  return Number.isFinite(val) && val > 0 ? `${val} ${unit}` : "Not specified";
+};
+
+const formatPrice = (course) => {
+  if (!course?.isPaid) return "Free";
+  const discounted = Number(course.discountedPrice);
+  const original = Number(course.originalPrice);
+  const activePrice = Number.isFinite(discounted) && discounted > 0 ? discounted : original;
+  if (!Number.isFinite(activePrice) || activePrice <= 0) return "Not specified";
+  return `${course.currency || "INR"} ${activePrice}`;
+};
+
+/* ---------------- WCAG CONTRAST HELPER ---------------- */
+const isLightBackground = (color, fallbackIsLight = true) => {
+  if (!color || typeof color !== "string") return fallbackIsLight;
+
+  let r, g, b;
+  const trimmed = color.trim();
+
+  if (trimmed.startsWith("#")) {
+    let hex = trimmed.slice(1);
+    if (hex.length === 3 || hex.length === 4) {
+      hex = hex
+        .slice(0, 3)
+        .split("")
+        .map((c) => c + c)
+        .join("");
+    }
+    if (hex.length >= 6) {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+    }
+  } else if (trimmed.toLowerCase().startsWith("rgb")) {
+    const match = trimmed.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (match) {
+      [, r, g, b] = match.map(Number);
+    }
+  }
+
+  if ([r, g, b].some((v) => Number.isNaN(v) || v === undefined)) {
+    return fallbackIsLight;
+  }
+
+  const toLinear = (channel) => {
+    const sRGB = channel / 255;
+    return sRGB <= 0.03928
+      ? sRGB / 12.92
+      : Math.pow((sRGB + 0.055) / 1.055, 2.4);
+  };
+
+  const luminance =
+    0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+
+  return luminance > 0.179;
+};
+
 /* ---------------- MAIN COURSE PAGE ---------------- */
 export default function CoursePage() {
   const [courses, setCourses] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [activeModal, setActiveModal] = useState(null); // { type: 'details' | 'reviews' | 'compare', data: ... }
   const [expandedSections, setExpandedSections] = useState({});
+  const [expandedCompareTopics, setExpandedCompareTopics] = useState({});
   const [comparisonData, setComparisonData] = useState([]);
   const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [priceFilter, setPriceFilter] = useState("all");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [levelFilter, setLevelFilter] = useState("all");
+  const [languageFilter, setLanguageFilter] = useState("all");
+  const [formatFilter, setFormatFilter] = useState("all");
+  const [ratingFilter, setRatingFilter] = useState("all");
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [extraFilters, setExtraFilters] = useState({});
 
   // Review states
   const [userRating, setUserRating] = useState(5);
@@ -161,6 +242,7 @@ export default function CoursePage() {
     }
     try {
       setComparisonLoading(true);
+      setExpandedCompareTopics({});
       setActiveModal({ type: "compare" });
       const res = await axiosClient.post("/course/compare", { courseIds: selectedIds });
       setComparisonData(res.data?.data || []);
@@ -202,8 +284,36 @@ export default function CoursePage() {
     }
   };
 
-  const categories = [...new Set(courses.map((c) => c.category))];
-  const featuredCourses = courses.filter((c) => c.featured);
+  const query = searchQuery.trim().toLowerCase();
+  const priceRangeInvalid = (minPrice !== "" && Number(minPrice) < 0) || (maxPrice !== "" && Number(maxPrice) < 0) || (minPrice !== "" && maxPrice !== "" && Number(minPrice) > Number(maxPrice));
+  const hasPriceRange = minPrice !== "" || maxPrice !== "";
+  const filteredCourses = courses.filter((course) => {
+    const matchesSearch = [course.title, course.instructor?.name, course.category]
+      .some((value) => String(value || "").toLowerCase().includes(query));
+    const matchesPriceType = priceFilter === "all" || (priceFilter === "paid" ? course.isPaid === true : course.isPaid === false);
+    const discount = Number(course.discountedPrice);
+    const rawPrice = discount > 0 ? course.discountedPrice : course.originalPrice;
+    const price = rawPrice === "" || rawPrice == null ? NaN : Number(rawPrice);
+    const matchesRange = priceFilter === "free" || !hasPriceRange || course.isPaid === false || (course.isPaid === true && String(course.currency || "INR").toUpperCase() === "INR" && Number.isFinite(price) && price >= 0 && (minPrice === "" || price >= Number(minPrice)) && (maxPrice === "" || price <= Number(maxPrice)));
+    const matchesPrice = matchesPriceType && (priceFilter === "free" || !priceRangeInvalid) && matchesRange;
+    const courseLevel = String(course.level || "").trim().toLowerCase();
+    const matchesLevel = levelFilter === "all" || courseLevel === levelFilter.toLowerCase() || courseLevel === "all levels";
+    const matchesLanguage = languageFilter === "all" || String(course.language || "").split(/\s*[,/+]\s*/).some((language) => language.trim().toLowerCase() === languageFilter.toLowerCase());
+    const matchesFormat = formatFilter === "all" || course.format?.trim().toLowerCase() === formatFilter.toLowerCase();
+    const matchesRating = ratingFilter === "all" || Number(course.rating) >= Number(ratingFilter);
+    const matchesExtras = (!extraFilters.doubt || course.support?.hasDoubtSupport === true) &&
+      (!extraFilters.ta || course.support?.hasLiveTaSessions === true) &&
+      (!extraFilters.placement || course.careerServices?.placementAssistance === true) &&
+      (!extraFilters.interviews || course.careerServices?.hasMockInterviews === true) &&
+      (!extraFilters.resume || course.careerServices?.hasResumeReview === true) &&
+      (!extraFilters.refund || course.refundPolicy?.hasRefund === true);
+    return matchesSearch && matchesPrice && matchesLevel && matchesLanguage && matchesFormat && matchesRating && matchesExtras;
+  });
+  const availableLanguages = ["Hindi", "English", ...courses.flatMap((course) => String(course.language || "").split(/\s*[,/+]\s*/)).map((language) => language.trim()).filter(Boolean)].filter((language, index, languages) => languages.findIndex((item) => item.toLowerCase() === language.toLowerCase()) === index);
+  const categoryOptions = [...new Set(courses.map((course) => course.category).filter(Boolean))];
+  const visibleCourses = selectedCategory === null ? filteredCourses : filteredCourses.filter((course) => course.category === selectedCategory);
+  const categories = [...new Set(visibleCourses.map((c) => c.category).filter(Boolean))];
+  const featuredCourses = visibleCourses.filter((c) => c.featured);
   const isFeaturedExpanded = expandedSections["featured"];
   const displayedFeatured = isFeaturedExpanded ? featuredCourses : featuredCourses.slice(0, 7);
 
@@ -265,14 +375,47 @@ export default function CoursePage() {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           {/* HEADER HERO */}
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-purple-500 via-pink-500 to-indigo-500 bg-clip-text text-transparent">
-              Find & Compare The Best Tech Courses
+          <div className="text-center max-w-5xl mx-auto mb-12">
+            <h1 className={`text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight ${isDark ? "text-slate-50" : "text-[#0b174f]"}`}>
+              <span className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">Find &amp; Compare</span>{" "}
+              The Best Tech Courses
             </h1>
-            <p className={`mt-3 text-sm sm:text-base transition-colors ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+            <p className={`mt-3 text-sm sm:text-base transition-colors ${isDark ? "text-slate-300" : "text-slate-500"}`}>
               Transparent side-by-side evaluations of syllabus, instructor credentials, doubt support, project depth, and cost-per-hour.
             </p>
+            <form className="mt-6 mx-auto flex max-w-2xl gap-2" onSubmit={(event) => { event.preventDefault(); setSearchQuery(searchText); }}>
+              <div className="flex min-w-0 flex-1 items-center rounded-xl border border-slate-200 bg-white shadow-sm focus-within:ring-2 focus-within:ring-violet-400">
+                <Search size={19} className="ml-4 shrink-0 text-slate-500" aria-hidden="true" />
+                <input type="search" aria-label="Search courses" placeholder="Search for courses, topics, or instructors..." value={searchText} onChange={(event) => { setSearchText(event.target.value); if (!event.target.value) setSearchQuery(""); }} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-500" />
+                <button type="button" aria-label="Course filters" aria-expanded={showFilters} aria-controls="course-filters" onClick={() => setShowFilters((open) => !open)} className="border-l border-slate-200 px-4 py-3 text-slate-600 hover:text-violet-700">
+                  <SlidersHorizontal size={19} aria-hidden="true" />
+                </button>
+              </div>
+              <button type="submit" className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-violet-700">Search</button>
+            </form>
+            {showFilters && (
+              <div id="course-filters" className={`mx-auto mt-3 flex max-w-2xl flex-wrap items-end gap-3 rounded-xl border p-4 text-left text-sm ${isDark ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"}`}>
+                <label className="flex flex-1 flex-col gap-1">Price<select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All prices</option><option value="free">Free</option><option value="paid">Paid</option></select></label>
+                {priceFilter !== "free" && <div className="w-full"><div className="flex flex-wrap gap-3"><label className="flex min-w-[130px] flex-1 flex-col gap-1">Min price (₹)<input type="number" min="0" step="any" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} aria-invalid={priceRangeInvalid} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900" placeholder="No minimum" /></label><label className="flex min-w-[130px] flex-1 flex-col gap-1">Max price (₹)<input type="number" min="0" step="any" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} aria-invalid={priceRangeInvalid} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900" placeholder="No maximum" /></label></div><p className={`mt-2 text-xs ${isDark ? "text-slate-300" : "text-slate-600"}`}>Range applies to paid INR courses.{priceFilter === "all" ? " Free courses remain visible." : ""}</p>{priceRangeInvalid && <p role="alert" className="mt-1 text-xs text-red-500">Enter non-negative prices and ensure minimum is not greater than maximum.</p>}</div>}
+                <label className="flex min-w-[140px] flex-1 flex-col gap-1">Level<select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All levels</option>{["Beginner", "Intermediate", "Advanced"].map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
+                <label className="flex min-w-[140px] flex-1 flex-col gap-1">Language<select value={languageFilter} onChange={(event) => setLanguageFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All languages</option>{availableLanguages.map((language) => <option key={language} value={language}>{language}</option>)}</select></label>
+                <label className="flex min-w-[180px] flex-1 flex-col gap-1">Format<select value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All formats</option>{["Self-Paced (Recorded)", "Live Cohort", "Hybrid (Live + Recorded)", "Bootcamp"].map((format) => <option key={format} value={format}>{format}</option>)}</select></label>
+                <label className="flex flex-1 flex-col gap-1">Rating<select value={ratingFilter} onChange={(event) => setRatingFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-900"><option value="all">All ratings</option><option value="4">4 stars &amp; above</option><option value="3">3 stars &amp; above</option></select></label>
+                <fieldset className="w-full border-t border-slate-300/30 pt-3"><legend className="font-semibold">Support &amp; community</legend><div className="flex flex-wrap gap-4 mt-2">{[["doubt", "Doubt support"], ["ta", "Live 1:1 TA sessions"]].map(([key, label]) => <label key={key} className="flex items-center gap-2"><input type="checkbox" checked={!!extraFilters[key]} onChange={(event) => setExtraFilters((previous) => ({ ...previous, [key]: event.target.checked }))} />{label}</label>)}</div></fieldset>
+                <fieldset className="w-full border-t border-slate-300/30 pt-3"><legend className="font-semibold">Career services</legend><div className="mt-2 flex flex-wrap gap-4">{[["placement", "Placement assistance"], ["interviews", "Mock interviews"], ["resume", "Resume reviews"]].map(([key, label]) => <label key={key} className="flex items-center gap-2"><input type="checkbox" checked={!!extraFilters[key]} onChange={(event) => setExtraFilters((previous) => ({ ...previous, [key]: event.target.checked }))} />{label}</label>)}</div></fieldset>
+                <fieldset className="w-full border-t border-slate-300/30 pt-3"><legend className="font-semibold">Refund policy</legend><label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={!!extraFilters.refund} onChange={(event) => setExtraFilters((previous) => ({ ...previous, refund: event.target.checked }))} />Money-back guarantee</label></fieldset>
+                <button type="button" onClick={() => { setPriceFilter("all"); setMinPrice(""); setMaxPrice(""); setLevelFilter("all"); setLanguageFilter("all"); setFormatFilter("all"); setRatingFilter("all"); setExtraFilters({}); }} className="rounded-lg px-3 py-2 font-semibold text-violet-500 hover:underline">Clear filters</button>
+              </div>
+            )}
           </div>
+
+          {courses.length > 0 && (
+            <nav aria-label="Course categories" className="mb-8 flex gap-2 overflow-x-auto pb-2">
+              <button type="button" aria-pressed={selectedCategory === null} onClick={() => setSelectedCategory(null)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${selectedCategory === null ? "border-violet-600 bg-violet-600 text-white" : isDark ? "border-slate-600 text-slate-200 hover:border-violet-400" : "border-slate-300 bg-white text-slate-700 hover:border-violet-400"}`}>All Courses ({filteredCourses.length})</button>
+              {categoryOptions.map((category) => <button key={category} type="button" aria-pressed={selectedCategory === category} onClick={() => setSelectedCategory(category)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${selectedCategory === category ? "border-violet-600 bg-violet-600 text-white" : isDark ? "border-slate-600 text-slate-200 hover:border-violet-400" : "border-slate-300 bg-white text-slate-700 hover:border-violet-400"}`}>{category} ({filteredCourses.filter((course) => course.category === category).length})</button>)}
+            </nav>
+          )}
+          {courses.length > 0 && visibleCourses.length === 0 && <p role="status" className="mb-10 text-center text-sm text-slate-500">No courses found. Try a different search, category or filter.</p>}
 
           {/* FEATURED COURSES */}
           {featuredCourses.length > 0 && (
@@ -294,7 +437,7 @@ export default function CoursePage() {
 
           {/* CATEGORY SECTIONS */}
           {categories.map((cat) => {
-            const allCourses = courses.filter((c) => c.category === cat);
+            const allCourses = visibleCourses.filter((c) => c.category === cat);
             const isExpanded = expandedSections[cat];
             const displayed = isExpanded ? allCourses : allCourses.slice(0, 7);
 
@@ -342,12 +485,25 @@ export default function CoursePage() {
 
       {/* ---------------- MODALS ---------------- */}
       {activeModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-50 p-4">
-          <div className={`border p-6 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative transition-colors ${isDark ? "bg-slate-900 border-white/10 text-slate-100" : "bg-white border-slate-200 text-slate-800"}`}>
+        <div
+          onClick={() => {
+            if (activeModal.type === "details" || activeModal.type === "compare") {
+              setActiveModal(null);
+              setShowReviewForm(false);
+              setExpandedCompareTopics({});
+            }
+          }}
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-50 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`border p-6 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative transition-colors ${isDark ? "bg-slate-900 border-white/10 text-slate-100" : "bg-white border-slate-200 text-slate-800"}`}
+          >
             <button
               onClick={() => {
                 setActiveModal(null);
                 setShowReviewForm(false);
+                setExpandedCompareTopics({});
               }}
               className={`absolute top-4 right-4 p-1 rounded-lg transition-colors ${isDark ? "text-slate-400 hover:text-white hover:bg-white/10" : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"}`}
             >
@@ -410,7 +566,7 @@ export default function CoursePage() {
                           <div className="flex flex-wrap gap-1.5 mt-2">
                             {topic.subtopics.map((sub, sIdx) => (
                               <span key={sIdx} className={`text-[11px] px-2 py-0.5 rounded transition-colors ${isDark ? "bg-white/5 text-slate-400" : "bg-slate-100 text-slate-600"}`}>
-                                • {sub}
+- {sub}
                               </span>
                             ))}
                           </div>
@@ -556,6 +712,7 @@ export default function CoursePage() {
                   <button
                     onClick={() => {
                       setSelectedIds([]);
+                      setExpandedCompareTopics({});
                       setActiveModal(null);
                     }}
                     className="text-xs text-rose-500 hover:underline"
@@ -597,7 +754,7 @@ export default function CoursePage() {
                           {comparisonData.map((c) => (
                             <td key={c._id} className="p-3">
                               <p className={`text-sm font-bold ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
-                                {c.isPaid ? `${c.currency || "INR"} ${c.discountedPrice || c.originalPrice}` : "Free"}
+                                {formatPrice(c)}
                               </p>
                               {c.pricePerHour > 0 && (
                                 <p className="text-[11px] text-slate-500">~₹{c.pricePerHour}/hour</p>
@@ -613,7 +770,7 @@ export default function CoursePage() {
                             <td key={c._id} className="p-3">
                               <p>{c.format}</p>
                               <p className="text-[11px] text-slate-500">
-                                {c.duration?.totalHours || 0} hrs • {c.duration?.totalLectures || 0} lectures
+                                {formatHours(c.duration?.totalHours, "hrs")} • {formatLectures(c.duration?.totalLectures, "lectures")}
                               </p>
                             </td>
                           ))}
@@ -661,6 +818,101 @@ export default function CoursePage() {
                               </p>
                             </td>
                           ))}
+                        </tr>
+
+                        {/* Curriculum Topics */}
+                        <tr>
+                          <td className={`p-3 font-semibold align-top ${isDark ? "text-slate-400 bg-slate-950/40" : "text-slate-700 bg-slate-50"}`}>Curriculum</td>
+                          {comparisonData.map((c) => {
+                            const fallbackTopics = courses.find((course) => course._id === c._id)?.topics || [];
+                            const rawTopics = Array.isArray(c.topics) && c.topics.length > 0
+                              ? c.topics
+                              : fallbackTopics;
+                            const normalizedTopics = rawTopics
+                              .map((topic, idx) => {
+                                if (typeof topic === "string") {
+                                  const matched = fallbackTopics.find((ft) => ft?.title === topic) || fallbackTopics[idx];
+                                  return {
+                                    title: topic,
+                                    subtopics: Array.isArray(matched?.subtopics) ? matched.subtopics.filter(Boolean) : [],
+                                  };
+                                }
+                                const title = topic?.title;
+                                if (!title) return null;
+                                const directSubs = Array.isArray(topic.subtopics) ? topic.subtopics.filter(Boolean) : [];
+                                const matchedFallback = directSubs.length > 0
+                                  ? null
+                                  : (fallbackTopics.find((ft) => ft?.title === title) || fallbackTopics[idx]);
+                                const subtopics = directSubs.length > 0
+                                  ? directSubs
+                                  : (Array.isArray(matchedFallback?.subtopics) ? matchedFallback.subtopics.filter(Boolean) : []);
+                                return { title, subtopics };
+                              })
+                              .filter(Boolean);
+
+                            return (
+                              <td key={c._id} className="p-3 align-top">
+                                {normalizedTopics.length > 0 ? (
+                                  <div className="space-y-1.5">
+                                    <p className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-800"}`}>
+                                      {normalizedTopics.length} {normalizedTopics.length === 1 ? "Topic" : "Topics"}
+                                    </p>
+                                    <div className="space-y-1 max-h-60 overflow-y-auto pr-1">
+                                      {normalizedTopics.map((topic, idx) => {
+                                        const topicKey = `${c._id}-${idx}`;
+                                        const hasSubtopics = topic.subtopics.length > 0;
+                                        const isTopicOpen = !!expandedCompareTopics[topicKey];
+
+                                        return (
+                                          <div
+                                            key={idx}
+                                            className={`text-[11px] rounded border leading-snug transition-colors ${isDark ? "bg-slate-950/70 border-white/5 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-700"}`}
+                                          >
+                                            {hasSubtopics ? (
+                                              <button
+                                                type="button"
+                                                aria-expanded={isTopicOpen}
+                                                onClick={() =>
+                                                  setExpandedCompareTopics((prev) => ({
+                                                    ...prev,
+                                                    [topicKey]: !prev[topicKey],
+                                                  }))
+                                                }
+                                                className={`w-full flex items-center justify-between gap-1.5 px-2 py-1 text-left cursor-pointer rounded transition-colors ${isDark ? "hover:bg-white/5" : "hover:bg-slate-100/80"}`}
+                                              >
+                                                <span className="font-medium">{topic.title}</span>
+                                                <ChevronDown
+                                                  size={13}
+                                                  className={`shrink-0 transition-transform duration-200 ${isTopicOpen ? "rotate-180" : ""} ${isDark ? "text-purple-400" : "text-purple-600"}`}
+                                                />
+                                              </button>
+                                            ) : (
+                                              <div className="px-2 py-1">{topic.title}</div>
+                                            )}
+
+                                            {hasSubtopics && isTopicOpen && (
+                                              <div className={`px-2 pb-1.5 pt-1 border-t flex flex-wrap gap-1 ${isDark ? "border-white/5" : "border-slate-200/80"}`}>
+                                                {topic.subtopics.map((sub, sIdx) => (
+                                                  <span
+                                                    key={sIdx}
+                                                    className={`text-[10px] px-1.5 py-0.5 rounded ${isDark ? "bg-white/5 text-slate-400" : "bg-white text-slate-600 border border-slate-200"}`}
+                                                  >
+                                                    - {sub}
+                                                  </span>
+                                                ))}
+                                              </div>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-500">Not specified</span>
+                                )}
+                              </td>
+                            );
+                          })}
                         </tr>
 
                         {/* Refund Policy */}
@@ -768,7 +1020,7 @@ const Section = ({
         )}
       </div>
 
-      <div className="relative group">
+      <div className="relative">
         {!isExpanded && showLeft && (
           <button
             onClick={() => scroll("left")}
@@ -820,17 +1072,19 @@ const Section = ({
 /* ---------------- COURSE CARD ---------------- */
 const CourseCard = ({ course, onCompare, onDetails, onReviews, selectedIds, isFeaturedSection, isDark }) => {
   const isSelected = selectedIds.includes(course._id);
+  const bannerBg = course.color || "#6366f1";
+  const isLightBanner = isLightBackground(bannerBg, false);
 
   return (
-    <div className={`border rounded-2xl overflow-hidden shadow-lg transition-all flex flex-col justify-between group ${isDark ? "bg-slate-900/90 border-white/10 hover:shadow-2xl hover:border-purple-500/40" : "bg-white border-slate-200 hover:shadow-xl hover:border-purple-400/50"}`}>
+    <div className={`border rounded-2xl overflow-hidden shadow-lg transition-all flex flex-col justify-between group/card ${isDark ? "bg-slate-900/90 border-white/10 hover:shadow-2xl hover:border-purple-500/40" : "bg-white border-slate-200 hover:shadow-xl hover:border-purple-400/50"}`}>
       <div>
         {/* Banner Area */}
         <div
           className="h-36 p-4 relative flex flex-col justify-between"
-          style={{ backgroundColor: course.color ? `${course.color}${isDark ? '26' : '15'}` : (isDark ? "rgba(99, 102, 241, 0.15)" : "rgba(99, 102, 241, 0.08)") }}
+          style={{ backgroundColor: bannerBg }}
         >
           <div className="flex justify-between items-start gap-1">
-            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${isDark ? "bg-slate-950/80 text-purple-300 border-purple-500/30" : "bg-white/80 text-purple-700 border-purple-300/50 shadow-sm"}`}>
+            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border backdrop-blur-sm ${isLightBanner ? "bg-white/85 text-slate-900 border-black/15" : "bg-black/45 text-white border-white/20"}`}>
               {course.category}
             </span>
             {isFeaturedSection && (
@@ -843,17 +1097,17 @@ const CourseCard = ({ course, onCompare, onDetails, onReviews, selectedIds, isFe
           <div>
             <h3
               onClick={onDetails}
-              className={`text-base font-bold line-clamp-2 cursor-pointer transition ${isDark ? "text-white group-hover:text-purple-300" : "text-slate-900 group-hover:text-purple-700"}`}
+              className={`text-base font-bold line-clamp-2 cursor-pointer transition ${isLightBanner ? "text-slate-950 hover:text-slate-700" : "text-white hover:text-white/80"}`}
             >
               {course.title}
             </h3>
-            <p className={`text-xs mt-1 ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-              By <span className={`font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{course.instructor?.name}</span>
+            <p className={`text-xs mt-1 ${isLightBanner ? "text-slate-800" : "text-white/85"}`}>
+              By <span className={`font-semibold ${isLightBanner ? "text-slate-950" : "text-white"}`}>{course.instructor?.name}</span>
             </p>
           </div>
 
           {/* Quick Hover Controls */}
-          <div className="absolute inset-x-3 bottom-3 flex justify-between gap-2 opacity-0 group-hover:opacity-100 transition duration-200">
+          <div className="absolute inset-x-3 bottom-3 flex justify-between gap-2 opacity-0 group-hover/card:opacity-100 transition duration-200">
             <button
               onClick={onReviews}
               className={`flex-1 rounded-lg py-1.5 text-xs font-semibold backdrop-blur-md shadow border transition-colors ${isDark ? "bg-slate-950/90 hover:bg-slate-950 text-white border-white/10" : "bg-white/90 hover:bg-white text-slate-800 border-slate-200"}`}
@@ -873,13 +1127,13 @@ const CourseCard = ({ course, onCompare, onDetails, onReviews, selectedIds, isFe
         <div className="p-4 space-y-3">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span className="flex items-center gap-1">
-              <Clock size={13} className="text-slate-400" />
-              {course.duration?.totalHours || 0} Hours
+              <Clock size={13} className="text-slate-400 shrink-0" />
+              {formatHours(course.duration?.totalHours)}
             </span>
             <span>•</span>
             <span className="flex items-center gap-1">
-              <Video size={13} className="text-slate-400" />
-              {course.duration?.totalLectures || 0} Lectures
+              <Video size={13} className="text-slate-400 shrink-0" />
+              {formatLectures(course.duration?.totalLectures)}
             </span>
             <span>•</span>
             <span>{course.level}</span>
@@ -889,11 +1143,9 @@ const CourseCard = ({ course, onCompare, onDetails, onReviews, selectedIds, isFe
           <div className={`flex items-center justify-between pt-1 border-t ${isDark ? "border-white/5" : "border-slate-100"}`}>
             <div>
               <p className={`text-base font-extrabold ${isDark ? "text-white" : "text-slate-900"}`}>
-                {course.isPaid
-                  ? `${course.currency || "INR"} ${course.discountedPrice || course.originalPrice}`
-                  : "Free"}
+                {formatPrice(course)}
               </p>
-              {course.isPaid && course.discountedPrice > 0 && (
+              {course.isPaid && Number(course.discountedPrice) > 0 && Number(course.originalPrice) > Number(course.discountedPrice) && (
                 <p className="text-[10px] text-slate-500 line-through">
                   {course.currency} {course.originalPrice}
                 </p>
