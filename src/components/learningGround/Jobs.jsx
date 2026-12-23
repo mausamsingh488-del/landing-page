@@ -180,9 +180,11 @@ const JobCard = ({
   return (
     <article
       onClick={onClick}
-      className={`p-6 md:p-7 cursor-pointer transition-colors duration-200 border-b last:border-b-0
-        ${isDark ? "bg-slate-900 border-slate-800 hover:bg-slate-800/80" : "bg-white border-gray-100 hover:bg-gray-50"}
-      `}
+      className="p-6 md:p-7 cursor-pointer transition-colors duration-200 border-b last:border-b-0 hover:opacity-95"
+      style={{
+        backgroundColor: "var(--ca-surface)",
+        borderColor: "var(--ca-border)",
+      }}
     >
       <div className="flex flex-col md:flex-row gap-5">
         {/* LOGO */}
@@ -692,14 +694,21 @@ function Jobs() {
   const isDark = useTheme();
 
   return (
-    <div className={`min-h-screen flex flex-col transition-colors duration-500 ${isDark ? "bg-[#0B1120]" : "bg-[#F9FAFB]"}`}>
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: "var(--ca-bg)", color: "var(--ca-text)" }}
+    >
       <Header2 />
 
       <div className="flex flex-1 min-h-0">
         {/* SIDEBAR */}
-        <aside className={`w-20 border-r flex flex-col items-center py-6 shadow-sm z-20 shrink-0 transition-colors duration-500
-          ${isDark ? "bg-slate-900 border-slate-800" : "bg-white border-gray-200"}
-        `}>
+        <aside
+          className="w-20 border-r flex flex-col items-center py-6 z-20 shrink-0"
+          style={{
+            backgroundColor: "var(--ca-surface)",
+            borderColor: "var(--ca-border)",
+          }}
+        >
           <SidebarItem icon={Home} label="All Jobs" active={activeTab === "allJobs"} onClick={() => setActiveTab("allJobs")} isDark={isDark} />
           <SidebarItem icon={Briefcase} label="Applied Jobs" active={activeTab === "appliedJobs"} onClick={() => setActiveTab("appliedJobs")} isDark={isDark} />
           <SidebarItem icon={User} label="Job Profile" active={activeTab === "profile"} onClick={() => setActiveTab("profile")} isDark={isDark} />
@@ -710,7 +719,10 @@ function Jobs() {
 
         {/* CONTENT */}
         <div className="flex-1 flex flex-col min-w-0">
-          <main className={`flex-1 overflow-y-auto p-6 md:p-10 transition-colors duration-500 ${isDark ? "bg-[#0B1120]" : "bg-[#F9FAFB]"}`}>
+          <main
+            className="flex-1 overflow-y-auto p-6 md:p-10"
+            style={{ backgroundColor: "var(--ca-bg)" }}
+          >
             {activeTab === "allJobs" && <AllJobsView isDark={isDark} />}
             {activeTab === "appliedJobs" && <AppliedJobsView isDark={isDark} />}
             {activeTab === "profile" && <ProfileView isDark={isDark} />}

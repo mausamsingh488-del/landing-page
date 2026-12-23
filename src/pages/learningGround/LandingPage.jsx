@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import Header from "../../components/learningGround/landing/LandingHeader";
 import HeroSection from "../../components/learningGround/landing/HeroSection";
+import { UniverseOrbitalRoadmap } from "../../components/ui";
 import ExploreSection from "../../components/learningGround/landing/ExploreSection";
 import BattleSection from "../../components/learningGround/landing/BattleSection";
 import StateAnalyticsSection from "../../components/learningGround/landing/StateAnalyticsSection";
@@ -41,7 +42,13 @@ function LandingPage() {
   if (user) return null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{
+        backgroundColor: "var(--ca-bg)",
+        color: "var(--ca-text)",
+      }}
+    >
       <MobileWarning
         isOpen={showWarning}
         onClose={() => setShowWarning(false)}
@@ -49,21 +56,19 @@ function LandingPage() {
 
       <LandingSEO />
 
-      {/* 🚀 Header ko sticky rakhein taaki yeh hamesha top par rahe */}
       <Header />
 
-      {/* 🚀 Main wrapper jismein koi extra padding ya gap nahi hoga */}
       <main className="flex-grow">
         <HeroSection />
+        <UniverseOrbitalRoadmap />
         <ExploreSection />
         <BattleSection />
-       
 
-        <section id="insideUs">
+        <section id="insideUs" style={{ scrollMarginTop: "72px" }}>
           <RecommendSection />
         </section>
 
-        <section id="feedback">
+        <section id="feedback" style={{ scrollMarginTop: "72px" }}>
           <StateAnalyticsSection />
         </section>
       </main>

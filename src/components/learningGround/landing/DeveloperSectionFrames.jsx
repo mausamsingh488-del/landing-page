@@ -55,6 +55,9 @@ export default function DeveloperFrames() {
   useEffect(() => {
     if (activeFrames.length === 0) return undefined;
 
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (mq?.matches) return undefined;
+
     const id = setInterval(() => {
       setCurrentFrame((prev) => (prev + 1) % activeFrames.length);
     }, FRAME_DURATION);
@@ -67,19 +70,26 @@ export default function DeveloperFrames() {
   return (
     <div
       data-testid="developer-frames"
-      className="frames-shell relative w-full max-w-[600px] h-[240px] sm:h-[285px] flex items-center justify-center overflow-hidden rounded-3xl border border-slate-200 shadow-[0_15px_50px_rgba(0,184,163,0.18)]"
+      className="frames-shell relative flex h-[240px] sm:h-[260px] w-full items-center justify-center overflow-hidden rounded-2xl border"
+      style={{
+        borderColor: "var(--ca-border)",
+        backgroundColor: "var(--ca-bg-alt)",
+      }}
     >
       {currentSrc && !failed ? (
         <img
           key={currentSrc}
           src={currentSrc}
           alt="Developer"
-          className="w-full h-full object-cover rounded-3xl"
+          className="h-full w-full object-cover"
           draggable={false}
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className="frames-fallback select-none font-noto text-sm text-slate-500">
+        <span
+          className="frames-fallback select-none text-sm"
+          style={{ color: "var(--ca-text-muted)" }}
+        >
           {failed ? "Developer content unavailable" : "Loading developer content…"}
         </span>
       )}

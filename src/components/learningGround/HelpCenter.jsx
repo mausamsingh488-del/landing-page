@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { fetchPromotedArticles, searchArticles } from "../../utils/helpApi"; // Updated to match your helpService path
+import { fetchPromotedArticles, searchArticles } from "../../utils/helpApi";
 import { Link } from "react-router";
+import { Search, Star } from "lucide-react";
 import Header2 from "./Header";
 import Footer2 from "./Footer";
+import { ArenaCard, SectionHeader } from "../ui";
 
 const categories = [
   "Account",
@@ -25,7 +27,6 @@ export default function HelpCenter() {
   useEffect(() => {
     fetchPromotedArticles()
       .then((res) => {
-        // Handle array response whether returned directly or nested under data property
         const list = res?.data || res || [];
         setPromoted(list);
       })
@@ -49,137 +50,144 @@ export default function HelpCenter() {
         setIsSearching(false);
       }
     }, 300);
-
     return () => clearTimeout(delay);
   }, [query]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: "var(--ca-bg)", color: "var(--ca-text)" }}
+    >
+      <Header2 />
 
-      {/* =====================================================
-          HEADER
-          ===================================================== */}
-      <div className="relative z-[10000]">
-        <Header2 />
-      </div>
+      <main className="flex-grow py-16 ca-hero-grid">
+        <div className="ca-container max-w-4xl">
+          <SectionHeader
+            eyebrow="Support"
+            title="Help Center"
+            subtitle="Search guides, browse categories, or explore promoted articles."
+          />
 
-      {/* =====================================================
-          MAIN HELP CENTER AREA
-          ===================================================== */}
-      <main className="relative flex-1">
-
-        <section className="min-h-screen flex flex-col justify-center px-4 bg-gradient-to-br from-blue-50 via-white to-pink-50 py-16">
-
-          <div className="max-w-5xl w-full mx-auto text-center">
-
-            {/* TITLE */}
-            <h1 className="text-5xl font-bold mb-6 text-gray-800">
-              Help Center
-            </h1>
-
-            {/* SEARCH */}
-            <div className="relative max-w-2xl mx-auto mb-8">
-              <input
-                type="text"
-                placeholder="Search help articles..."
-                className="border p-3.5 w-full rounded-xl shadow-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {isSearching && (
-                <span className="absolute right-4 top-4 text-xs text-gray-400">Searching...</span>
-              )}
-            </div>
-
-            {/* SEARCH RESULTS */}
-            {query && (
-              <div className="mb-10 bg-white/80 backdrop-blur-md p-6 rounded-2xl shadow-sm border border-gray-100 max-w-2xl mx-auto text-left">
-                <h2 className="text-xl font-semibold mb-3 text-gray-800 border-b pb-2">
-                  Search Results ({searchResults.length})
-                </h2>
-
-                {searchResults.length === 0 ? (
-                  <p className="text-gray-500 text-sm">No articles matched your query.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {searchResults.map((a) => (
-                      <li key={a._id}>
-                        <Link
-                          to={`/help/${a.slug}`}
-                          className="text-blue-600 hover:underline font-medium text-sm block py-1"
-                        >
-                          {a.title}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+          {/* Search */}
+          <div className="relative max-w-2xl mx-auto mt-8 mb-10">
+            <Search
+              size={18}
+              className="absolute left-4 top-1/2 -translate-y-1/2"
+              style={{ color: "var(--ca-text-muted)" }}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              placeholder="Search help articles..."
+              aria-label="Search help articles"
+              className="w-full rounded-xl border py-3.5 pl-11 pr-24 text-sm outline-none"
+              style={{
+                backgroundColor: "var(--ca-surface)",
+                borderColor: "var(--ca-border-strong)",
+                color: "var(--ca-text)",
+              }}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {isSearching && (
+              <span
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-code"
+                style={{ color: "var(--ca-text-muted)" }}
+              >
+                Searching...
+              </span>
             )}
+          </div>
 
-            {/* CATEGORIES */}
-            <div className="mb-10">
-
-              <h2 className="text-xl font-semibold mb-4 text-gray-800">
-                Categories
+          {query && (
+            <ArenaCard interactive={false} className="mb-10 max-w-2xl mx-auto p-6">
+              <h2
+                className="font-heading text-lg font-bold mb-3 pb-2 border-b"
+                style={{ borderColor: "var(--ca-border)", color: "var(--ca-text)" }}
+              >
+                Search Results ({searchResults.length})
               </h2>
-
-              <div className="flex flex-wrap gap-3 justify-center">
-
-                {categories.map((cat) => (
-                  <Link
-                    key={cat}
-                    to={`/help/category/${cat}`}
-                    className="px-5 py-2.5 bg-white border border-gray-200 rounded-xl shadow-2xs hover:bg-gray-50 hover:border-blue-300 transition font-medium text-sm text-gray-700"
-                  >
-                    {cat}
-                  </Link>
-                ))}
-
-              </div>
-            </div>
-
-            {/* PROMOTED ARTICLES */}
-            <div className="max-w-2xl mx-auto bg-white/60 backdrop-blur-sm p-6 rounded-2xl border border-gray-100 text-left">
-
-              <h2 className="text-xl font-semibold mb-3 text-gray-800 border-b pb-2">
-                Promoted Articles
-              </h2>
-
-              {loadingPromoted ? (
-                <p className="text-gray-400 text-sm py-2">Loading promoted guides...</p>
-              ) : promoted.length === 0 ? (
-                <p className="text-gray-400 text-sm py-2">No promoted articles available right now.</p>
+              {searchResults.length === 0 ? (
+                <p className="text-sm" style={{ color: "var(--ca-text-muted)" }}>
+                  No articles matched your query.
+                </p>
               ) : (
-                <ul className="space-y-2.5">
-                  {promoted.map((a) => (
+                <ul className="space-y-2">
+                  {searchResults.map((a) => (
                     <li key={a._id}>
                       <Link
                         to={`/help/${a.slug}`}
-                        className="text-blue-600 hover:underline font-medium text-sm block py-0.5"
+                        className="hover:underline font-medium text-sm block py-1"
+                        style={{ color: "var(--ca-primary)" }}
                       >
-                        ⭐ {a.title}
+                        {a.title}
                       </Link>
                     </li>
                   ))}
                 </ul>
               )}
+            </ArenaCard>
+          )}
 
+          {/* Categories */}
+          <div className="mb-10 text-center">
+            <h2
+              className="font-heading text-lg font-bold mb-4"
+              style={{ color: "var(--ca-text)" }}
+            >
+              Categories
+            </h2>
+            <div className="flex flex-wrap gap-3 justify-center">
+              {categories.map((cat) => (
+                <Link
+                  key={cat}
+                  to={`/help/category/${cat}`}
+                  className="ca-card ca-card-interactive px-5 py-2.5 text-sm font-medium"
+                  style={{ color: "var(--ca-text-secondary)" }}
+                >
+                  {cat}
+                </Link>
+              ))}
             </div>
-
           </div>
 
-        </section>
-
+          {/* Promoted Articles */}
+          <ArenaCard interactive={false} className="max-w-2xl mx-auto p-6">
+            <h2
+              className="font-heading text-lg font-bold mb-3 pb-2 border-b"
+              style={{ borderColor: "var(--ca-border)", color: "var(--ca-text)" }}
+            >
+              Promoted Articles
+            </h2>
+            {loadingPromoted ? (
+              <p className="text-sm py-2" style={{ color: "var(--ca-text-muted)" }}>
+                Loading promoted guides...
+              </p>
+            ) : promoted.length === 0 ? (
+              <p className="text-sm py-2" style={{ color: "var(--ca-text-muted)" }}>
+                No promoted articles available right now.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {promoted.map((a) => (
+                  <li key={a._id}>
+                    <Link
+                      to={`/help/${a.slug}`}
+                      className="inline-flex items-center gap-2 hover:underline font-medium text-sm py-0.5"
+                      style={{ color: "var(--ca-primary)" }}
+                    >
+                      <Star size={14} style={{ color: "var(--ca-cta)" }} aria-hidden="true" />
+                      <span>{a.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ArenaCard>
+        </div>
       </main>
 
-      {/* =====================================================
-          FOOTER
-          ===================================================== */}
-      <div className="relative z-[10000]">
-        <Footer2 />
-      </div>
-
+      <Footer2 />
     </div>
   );
 }

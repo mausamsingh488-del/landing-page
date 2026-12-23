@@ -1,0 +1,394 @@
+/* ==========================================================================
+   7CodeArena Design System Tokens — "Seven Universes, One Journey"
+   Single source of truth for colors, typography, spacing (8px grid), radii,
+   motion, and the 7-Universe accent palette.
+   ========================================================================== */
+
+:root,
+html[data-theme="dark"] {
+  /* Core palette — Elevated Deep Ink Navy */
+  --ca-bg: #080c18;
+  --ca-bg-alt: #0d1326;
+  --ca-surface: #121a30;
+  --ca-surface-elevated: #192340;
+  --ca-border: #253152;
+  --ca-border-strong: #3a4a78;
+
+  /* Text */
+  --ca-text: #f6f8ff;
+  --ca-text-secondary: #d1dbf3;
+  --ca-text-muted: #9aa7c7;
+
+  /* Brand & semantic */
+  --ca-primary: #7269ff;
+  --ca-primary-hover: #8880ff;
+  --ca-primary-soft: rgba(114, 105, 255, 0.16);
+  --ca-cta: #ffb547;
+  --ca-cta-hover: #ffc872;
+  --ca-cta-ink: #080c18;
+  --ca-success: #2dd4a7;
+  --ca-success-soft: rgba(45, 212, 167, 0.16);
+  --ca-danger: #ff6b6b;
+
+  /* Header / overlay surface */
+  --ca-header-bg: rgba(8, 12, 24, 0.82);
+  --ca-code-bg: #0a1020;
+  --ca-code-border: #222e4d;
+
+  /* Shadows — crisp depth with subtle specular edge */
+  --ca-shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 14px rgba(2, 5, 14, 0.42);
+  --ca-shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 38px rgba(2, 5, 14, 0.52);
+  --ca-shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 28px 68px rgba(2, 5, 14, 0.65);
+
+  /* Card subtle gradient border on hover */
+  --ca-card-gradient: linear-gradient(
+    135deg,
+    rgba(114, 105, 255, 0.72),
+    rgba(45, 212, 167, 0.5),
+    rgba(255, 181, 71, 0.5)
+  );
+  --ca-grid-line: rgba(154, 167, 199, 0.07);
+}
+
+html[data-theme="light"] {
+  /* Clean Reading & Study Theme */
+  --ca-bg: #f6f8fc;
+  --ca-bg-alt: #edf1f9;
+  --ca-surface: #ffffff;
+  --ca-surface-elevated: #f2f5fb;
+  --ca-border: #d7dfef;
+  --ca-border-strong: #b9c5df;
+
+  /* Text (WCAG AA+) */
+  --ca-text: #0f172a;
+  --ca-text-secondary: #26334d;
+  --ca-text-muted: #52607d;
+
+  /* Brand & semantic */
+  --ca-primary: #574ee6;
+  --ca-primary-hover: #473fd4;
+  --ca-primary-soft: rgba(87, 78, 230, 0.1);
+  --ca-cta: #f59e0b;
+  --ca-cta-hover: #d97706;
+  --ca-cta-ink: #0b1020;
+  --ca-success: #0d9472;
+  --ca-success-soft: rgba(13, 148, 114, 0.11);
+  --ca-danger: #dc2626;
+
+  /* Header / overlay surface */
+  --ca-header-bg: rgba(255, 255, 255, 0.88);
+  --ca-code-bg: #0f162a;
+  --ca-code-border: #26304d;
+
+  /* Shadows */
+  --ca-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);
+  --ca-shadow-md: 0 12px 30px rgba(15, 23, 42, 0.09);
+  --ca-shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.12);
+
+  /* Card subtle gradient border on hover */
+  --ca-card-gradient: linear-gradient(
+    135deg,
+    rgba(87, 78, 230, 0.45),
+    rgba(13, 148, 114, 0.35),
+    rgba(245, 158, 11, 0.35)
+  );
+  --ca-grid-line: rgba(15, 23, 42, 0.045);
+}
+
+/* --------------------------------------------------------------------------
+   7-Universe Accent Tokens (strictly for roadmap, ranks, and badges)
+   -------------------------------------------------------------------------- */
+:root {
+  --ca-u-coral: #ff6b6b;
+  --ca-u-amber: #ffb547;
+  --ca-u-lime: #84cc16;
+  --ca-u-teal: #2dd4a7;
+  --ca-u-sky: #38bdf8;
+  --ca-u-indigo: #6c63ff;
+  --ca-u-violet: #a78bfa;
+
+  /* Typography */
+  --ca-font-heading: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  --ca-font-body: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --ca-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 8px Spacing Grid */
+  --ca-space-1: 8px;
+  --ca-space-2: 16px;
+  --ca-space-3: 24px;
+  --ca-space-4: 32px;
+  --ca-space-6: 48px;
+  --ca-space-8: 64px;
+  --ca-space-12: 96px;
+  --ca-space-16: 128px;
+
+  /* Radii */
+  --ca-radius-sm: 8px;
+  --ca-radius-md: 12px;
+  --ca-radius-lg: 16px;
+  --ca-radius-xl: 24px;
+  --ca-radius-full: 9999px;
+
+  /* Motion */
+  --ca-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ca-dur-fast: 160ms;
+  --ca-dur-base: 240ms;
+}
+
+/* --------------------------------------------------------------------------
+   Base Typography & Surface Defaults
+   -------------------------------------------------------------------------- */
+html {
+  scroll-behavior: smooth;
+  background-color: var(--ca-bg);
+  color: var(--ca-text);
+}
+
+body {
+  font-family: var(--ca-font-body);
+  background-color: var(--ca-bg);
+  color: var(--ca-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-heading {
+  font-family: var(--ca-font-heading);
+}
+
+.font-body {
+  font-family: var(--ca-font-body);
+}
+
+.font-code {
+  font-family: var(--ca-font-mono);
+}
+
+/* Accessible keyboard focus states */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ca-primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   Reusable Surface Utilities
+   -------------------------------------------------------------------------- */
+.ca-container {
+  width: 100%;
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+@media (min-width: 640px) {
+  .ca-container {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ca-container {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+/* Subtle architectural grid background (transform/opacity friendly) */
+.ca-hero-grid {
+  background-image:
+    radial-gradient(65% 55% at 15% 15%, rgba(114, 105, 255, 0.12), transparent 65%),
+    radial-gradient(50% 45% at 88% 20%, rgba(56, 189, 248, 0.08), transparent 65%),
+    linear-gradient(to right, var(--ca-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ca-grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+}
+
+html[data-theme="light"] .ca-hero-grid {
+  background-image:
+    radial-gradient(65% 55% at 15% 15%, rgba(87, 78, 230, 0.06), transparent 65%),
+    linear-gradient(to right, var(--ca-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ca-grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+/* ArenaCard: subtle gradient border + soft lift on hover (GPU transform & opacity only) */
+.ca-card {
+  position: relative;
+  background-color: var(--ca-surface);
+  border: 1px solid var(--ca-border);
+  border-radius: var(--ca-radius-xl);
+  box-shadow: var(--ca-shadow-sm);
+  transition: transform var(--ca-dur-base) var(--ca-ease);
+}
+
+.ca-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--ca-card-gradient);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ca-dur-base) var(--ca-ease);
+}
+
+.ca-card-interactive:hover {
+  transform: translateY(-4px);
+}
+
+.ca-card-interactive:hover::before,
+.ca-card-interactive:focus-within::before {
+  opacity: 1;
+}
+
+/* Buttons (animate transform/opacity only) */
+.ca-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--ca-font-heading);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1;
+  border-radius: var(--ca-radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    transform var(--ca-dur-fast) var(--ca-ease),
+    opacity var(--ca-dur-fast) var(--ca-ease);
+}
+
+.ca-btn:hover {
+  transform: translateY(-1px);
+}
+
+.ca-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.ca-btn-sm {
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: 0.875rem;
+}
+
+.ca-btn-md {
+  min-height: 48px;
+  padding: 12px 24px;
+}
+
+.ca-btn-lg {
+  min-height: 52px;
+  padding: 14px 28px;
+  font-size: 1rem;
+}
+
+.ca-btn-cta {
+  background-color: var(--ca-cta);
+  color: var(--ca-cta-ink);
+  border: 1px solid transparent;
+  box-shadow: 0 8px 24px rgba(255, 181, 71, 0.18);
+}
+
+.ca-btn-cta:hover {
+  background-color: var(--ca-cta-hover);
+}
+
+.ca-btn-primary {
+  background-color: var(--ca-primary);
+  color: #ffffff;
+  border: 1px solid transparent;
+  box-shadow: 0 8px 24px rgba(108, 99, 255, 0.22);
+}
+
+.ca-btn-primary:hover {
+  background-color: var(--ca-primary-hover);
+}
+
+.ca-btn-secondary {
+  background-color: var(--ca-surface);
+  color: var(--ca-text);
+  border: 1px solid var(--ca-border-strong);
+}
+
+.ca-btn-secondary:hover {
+  background-color: var(--ca-surface-elevated);
+}
+
+.ca-btn-ghost {
+  background-color: transparent;
+  color: var(--ca-text-secondary);
+  border: 1px solid transparent;
+}
+
+.ca-btn-ghost:hover {
+  color: var(--ca-text);
+  background-color: var(--ca-surface);
+}
+
+/* --------------------------------------------------------------------------
+   Tasteful GPU-Only Motion Keyframes (transform & opacity only)
+   -------------------------------------------------------------------------- */
+@keyframes ca-float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes ca-beacon-ring {
+  0% { transform: scale(1); opacity: 0.65; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+@keyframes ca-heartbeat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.22); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.14); }
+  56% { transform: scale(1); }
+}
+
+.ca-float-slow {
+  animation: ca-float-slow 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ca-beacon-ring {
+  animation: ca-beacon-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.ca-heartbeat {
+  animation: ca-heartbeat 2.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,283 +1,191 @@
-import { NavLink, Link } from 'react-router';
-import { useRef, useMemo, useEffect, useState } from 'react';
+import { NavLink } from "react-router";
+import { motion } from "framer-motion";
+import { ArrowRight, Swords } from "lucide-react";
 import Typewriter from "../Typewriter";
-import { useBubbleCanvas } from "../../../hooks/useBubbleCanvas";
+import BattlePreviewDemo from "../../ui/BattlePreviewDemo";
 
-// 🛑 Extracted into a separate component so it unmounts and completely stops running in Dark Mode
-const BubbleLayer = () => {
-  const bubbleCanvasRef = useRef(null);
-  
-  const bubbleGradients = useMemo(() => [
-    ["#00f0ff", "#00b8a3"],
-    ["#ff6fff", "#ffca00"],
-    ["#7f00ff", "#00fff0"],
-    ["#ff0080", "#ff80ff"],
-    ["#00ff80", "#00ffff"],
-    ["#ff4500", "#ffb347"],
-    ["#ff1e69", "#87cefa"],
-  ], []);
-
-  useBubbleCanvas(bubbleCanvasRef, bubbleGradients);
-
-  return (
-    <canvas
-      ref={bubbleCanvasRef}
-      className="absolute inset-0 z-[1] pointer-events-none w-full h-full"
-      style={{ display: "block" }}
-    />
-  );
-};
+const fadeUp = (delay = 0) => ({
+  initial: { opacity: 0, y: 18 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] },
+});
 
 const HeroSection = () => {
-  const containerRef = useRef(null);
-  const imageCanvasRef = useRef(null);
-  
-  // 🚀 Store images permanently in memory so they only load ONCE
-  const framesRef = useRef([]);
-
-  // 🚀 State to track when the single-run animation has finished
-  const [animationEnded, setAnimationEnded] = useState(false);
-
-  // ==========================================
-  // 0. Theme Synchronization
-  // ==========================================
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem("login-theme") === "dark" || 
-             document.documentElement.dataset.theme === "dark";
+  const scrollToArena = () => {
+    const el = document.getElementById("battleArena");
+    if (el) {
+      const top = el.getBoundingClientRect().top + window.pageYOffset - 72;
+      window.scrollTo({ top, behavior: "smooth" });
     }
-    return false;
-  });
-
-  useEffect(() => {
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        if (mutation.attributeName === 'data-theme') {
-          setIsDark(document.documentElement.dataset.theme === 'dark');
-        }
-      });
-    });
-
-    observer.observe(document.documentElement, { attributes: true });
-    return () => observer.disconnect();
-  }, []);
-
-  // ==========================================
-  // 1. PRELOAD IMAGES (Runs only ONCE in the background)
-  // ==========================================
-  const TOTAL_FRAMES = 144; 
-  const ANIMATION_DURATION_MS = 6000; // 6 seconds to play frames once
-
-  useEffect(() => {
-    const loadImages = () => {
-      const loadedImages = [];
-      for (let i = 1; i <= TOTAL_FRAMES; i++) {
-        const img = new Image();
-        img.decoding = "async"; // 🚀 PREVENTS UI FREEZING
-        const frameNumber = String(i).padStart(4, '0');
-        img.src = `/frames/hero2/frame_${frameNumber}.webp`; 
-        loadedImages.push(img);
-      }
-      framesRef.current = loadedImages;
-    };
-
-    loadImages();
-  }, []);
-
-  // ==========================================
-  // 2. Image Sequence Animation (Runs Once & Stops)
-  // ==========================================
-  useEffect(() => {
-    if (!isDark) {
-      setAnimationEnded(false); // Reset if switching out of dark mode
-      return;
-    }
-
-    const canvas = imageCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    let animationFrameId;
-    let startTime;
-
-    const render = (timestamp) => {
-      if (!startTime) startTime = timestamp;
-      const elapsed = timestamp - startTime;
-
-      // Calculate current frame index
-      let frameIndex;
-      if (elapsed < ANIMATION_DURATION_MS) {
-        frameIndex = Math.floor((elapsed / ANIMATION_DURATION_MS) * TOTAL_FRAMES);
-      } else {
-        // Animation finished: lock on the final frame and stop looping
-        frameIndex = TOTAL_FRAMES - 1;
-        setAnimationEnded(true); // 🚀 Trigger button entrance
-        cancelAnimationFrame(animationFrameId);
-        return;
-      }
-      
-      const img = framesRef.current[frameIndex];
-
-      if (img && img.complete && img.width > 0) {
-        if (canvas.width !== img.width) {
-          canvas.width = img.width;
-          canvas.height = img.height;
-        }
-        
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      }
-
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    animationFrameId = requestAnimationFrame(render);
-
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [isDark]);
+  };
 
   return (
     <section
-      ref={containerRef}
-      className={`relative w-full min-h-[calc(100dvh-70px)] lg:h-[calc(100dvh-70px)] flex flex-col items-center justify-center overflow-hidden transition-colors duration-500 ${isDark ? "bg-black" : "bg-transparent"}`}
+      className="relative w-full overflow-hidden ca-hero-grid"
+      style={{
+        backgroundColor: "var(--ca-bg)",
+      }}
     >
-      {/* 🎬 Image Sequence Layer */}
-      <canvas
-        ref={imageCanvasRef}
-        className={`absolute inset-0 z-[0] w-full h-full object-fill pointer-events-none transition-opacity duration-500 ${
-          isDark ? "opacity-100" : "opacity-0"
-        }`}
+      {/* Subtle orbital arcs in background (pure CSS/SVG, zero heavy glow) */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1200 600"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-40"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <ellipse
+          cx="860"
+          cy="300"
+          rx="420"
+          ry="210"
+          fill="none"
+          stroke="var(--ca-border)"
+          strokeWidth="1"
+          strokeDasharray="4 10"
+        />
+        <ellipse
+          cx="860"
+          cy="300"
+          rx="560"
+          ry="290"
+          fill="none"
+          stroke="var(--ca-border)"
+          strokeWidth="1"
+          opacity="0.55"
+        />
+        <circle cx="0" cy="0" r="3" fill="#6C63FF" opacity="0.7">
+          <animateMotion
+            dur="26s"
+            repeatCount="indefinite"
+            path="M 440 300 A 420 210 0 1 0 1280 300 A 420 210 0 1 0 440 300"
+          />
+        </circle>
+        <circle cx="0" cy="0" r="2.5" fill="#FFB547" opacity="0.75">
+          <animateMotion
+            dur="34s"
+            repeatCount="indefinite"
+            path="M 300 300 A 560 290 0 1 1 1420 300 A 560 290 0 1 1 300 300"
+          />
+        </circle>
+      </svg>
+
+      {/* Restrained top atmosphere */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[480px]"
+        style={{
+          background:
+            "radial-gradient(60% 70% at 72% 28%, rgba(108, 99, 255, 0.14), transparent 72%)",
+        }}
       />
 
-      {/* 🔥 Dark Mode Professional CTA (Appears AFTER frames finish & pushed lower) */}
-      {isDark && (
-        <div 
-          className={`absolute inset-0 z-[10] flex flex-col items-center justify-end pb-16 md:pb-30 text-center px-4 transition-all duration-1000 transform ${
-            animationEnded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6 pointer-events-none"
-          }`}
-        >
-          <NavLink
-            to="/accounts/signup"
-            className="group relative inline-flex items-center justify-center p-0.5 overflow-hidden rounded-full font-montserrat shadow-lg hover:shadow-[0_0_30px_rgba(0,240,255,0.5)] transition-all duration-300 w-[90%] sm:w-auto mx-auto"
-          >
-            <span className="absolute inset-0 bg-gradient-to-r from-[#00f0ff] to-[#7f00ff] rounded-full transition-all duration-300 group-hover:scale-105" />
-            <span className="relative px-8 py-4 rounded-full bg-black text-white font-semibold text-base md:text-lg transition-all duration-300 group-hover:bg-opacity-0 flex items-center gap-2">
-              <span>Create Account</span>
-              <span className="transform transition-transform duration-300 group-hover:translate-x-1">→</span>
-            </span>
-          </NavLink>
-        </div>
-      )}
-
-      {/* 🔥 Light Mode Elements */}
-      {!isDark && (
-        <>
-          <BubbleLayer />
-        
-          <div className="relative w-full max-w-6xl flex justify-center items-center z-[10] px-4 md:px-8">
-            <span
-              className="absolute mt-8 -top-20 sm:-top-32 md:-top-55 left-1/2 -translate-x-1/2
-                         text-[75px] sm:text-[120px] md:text-[250px] font-black text-black/10
-                         select-none pointer-events-none uppercase tracking-widest z-[5] font-noto"
+      <div className="ca-container relative z-10 py-14 sm:py-20 lg:py-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12 lg:gap-10">
+          {/* LEFT: Existing Headline & Copy */}
+          <div className="lg:col-span-6 flex flex-col items-start text-left">
+            <motion.span
+              {...fadeUp(0.04)}
+              className="mb-6 inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 font-code text-xs font-medium tracking-wide"
+              style={{
+                borderColor: "var(--ca-border-strong)",
+                backgroundColor: "var(--ca-surface)",
+                color: "var(--ca-text-secondary)",
+              }}
             >
-              Vision
-            </span>
-        
-            <div
-              className="
-                relative select-none w-full rounded-[30px] md:rounded-[40px] py-8 px-4 md:py-6 mt-3 text-center
-                shadow-[0_15px_40px_rgba(0,0,0,0.3)] md:shadow-[0_20px_50px_rgba(0,0,0,0.5)] z-[10]
-                transform -rotate-2 md:-rotate-3 hover:rotate-0 duration-500 transition-all 
-                bg-gradient-to-r from-[#fce4ec] via-[#ffffff] to-[#e0f7fa]
-                hover:from-[#e0f7fa] hover:via-[#ffffff] hover:to-[#fce4ec]
-              "
-              style={{ isolation: "isolate" }} 
-            >
-              <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-7xl font-bold text-[#1c2b33] p-1 mb-4 md:mb-3 tracking-tight font-montserrat flex flex-col md:inline-block items-center justify-center gap-1">
-                <span>Step into the{" "}</span>
-                <NavLink
-                  to="/accounts/signup"
-                  className="inline-block hover:scale-110 transition-transform duration-300"
-                >
-                  <span className="universe-text mt-1 md:mt-0">
-                    <Typewriter text="7-Universe" />
-                  </span>
-                </NavLink>
-              </h2>
-
-              <p className="text-[#1c2b33] text-sm sm:text-base md:text-xl lg:text-2.1xl font-medium max-w-2xl mx-auto mb-6 md:mb-5 font-montserrat leading-relaxed md:leading-normal">
-                <span className="inline-block transform transition-transform duration-300 ease-out hover:scale-110 active:scale-95 font-bold">
-                  7CodeArena
-                </span>{" "}
-                is the one-stop for developers. Our mission is to help you evolve and land your dream legacy.
-                
-                <br className="hidden md:block" /> 
-                
-                <span className="block mt-2 md:inline md:mt-0 font-bold font-montserrat">
-                  <span 
-                    className="
-                      inline-block transform transition-all duration-300 ease-out 
-                      hover:scale-110 active:scale-95
-                      bg-clip-text text-transparent
-                      bg-gradient-to-r from-[#00b8a3] via-[#00d1b8] to-[#008a7a]
-                      hover:from-[#008a7a] hover:via-[#00d1b8] hover:to-[#00b8a3]
-                    "
-                  >
-                    Level up your career!
-                  </span>
-                </span>
-              </p>
-
-              <NavLink
-                to="/accounts/signup"
-                className="
-                  group relative select-none cursor-pointer p-[1px] inline-flex items-center justify-center
-                  overflow-hidden shadow-sm rounded-full font-montserrat hover:shadow-xl
-                  hover:rounded-none transition-all duration-300 ease-out hover:duration-0
-                  w-[90%] sm:w-auto mx-auto
-                "
-              >
-                <span 
-                  className="
-                    absolute inset-[-300%] pointer-events-none
-                    animate-[spin_4s_linear_infinite] 
-                    bg-[conic-gradient(from_0deg,transparent_75%,#26ebd3_90%,#00b8a3_95%,#008a7a_100%)]
-                    group-hover:hidden
-                  " 
+              <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+                <span
+                  className="ca-beacon-ring absolute inset-0 rounded-full"
+                  style={{ backgroundColor: "var(--ca-success)" }}
                 />
                 <span
-                  className="
-                    relative inline-flex items-center justify-center text-white text-base md:text-lg font-semibold
-                    py-3 px-6 md:py-4 md:px-10 rounded-full w-full h-full
-                    group-hover:rounded-none transition-all duration-300 ease-out hover:duration-0
-                    bg-gradient-to-r from-[#00b8a3] via-[#00d1b8] to-[#008a7a]
-                    hover:from-[#008a7a] hover:via-[#00d1b8] hover:to-[#00b8a3]
-                  "
-                >
-                  <span className="inline-flex items-center gap-2 transform transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-95 z-10">
-                    <span>Create Account</span>
-                    <span 
-                      className="
-                        inline-block text-white transition-all duration-500 ease-out
-                        group-hover:translate-x-2
-                      "
-                    >
-                      →
-                    </span>
-                  </span>
-                  <span
-                    className="
-                      absolute left-0 bottom-0 h-[3px] w-0 bg-[#008a7a] brightness-75
-                      transition-all duration-300 ease-out
-                      group-hover:w-full z-20
-                    "
-                  />
-                </span>
+                  className="relative h-2 w-2 rounded-full"
+                  style={{ backgroundColor: "var(--ca-success)" }}
+                />
+              </span>
+              Compete · Rank Up · Get Hired
+            </motion.span>
+
+            <motion.h1
+              {...fadeUp(0.1)}
+              className="font-heading text-4xl sm:text-5xl lg:text-[3.75rem] xl:text-[4.25rem] font-bold tracking-[-0.03em] leading-[1.06]"
+              style={{ color: "var(--ca-text)" }}
+            >
+              Step into the{" "}
+              <NavLink
+                to="/accounts/signup"
+                className="inline-block transition-transform duration-200 hover:scale-[1.02]"
+                style={{ color: "var(--ca-primary)" }}
+              >
+                <Typewriter text="7-Universe" />
               </NavLink>
-            </div>
+            </motion.h1>
+
+            <motion.p
+              {...fadeUp(0.18)}
+              className="mt-6 max-w-xl text-base sm:text-lg leading-relaxed"
+              style={{ color: "var(--ca-text-muted)" }}
+            >
+              <strong
+                className="font-semibold"
+                style={{ color: "var(--ca-text)" }}
+              >
+                7CodeArena
+              </strong>{" "}
+              is the one-stop for developers. Our mission is to help you evolve
+              and land your dream legacy.{" "}
+              <strong
+                className="font-semibold"
+                style={{ color: "var(--ca-success)" }}
+              >
+                Level up your career!
+              </strong>
+            </motion.p>
+
+            {/* Primary & Secondary Actions */}
+            <motion.div
+              {...fadeUp(0.26)}
+              className="mt-8 flex flex-col sm:flex-row w-full sm:w-auto items-stretch sm:items-center gap-3"
+            >
+              <NavLink
+                to="/accounts/signup"
+                className="group ca-btn ca-btn-lg ca-btn-cta"
+              >
+                <span>Create Account</span>
+                <ArrowRight
+                  size={18}
+                  aria-hidden="true"
+                  className="transition-transform duration-200 group-hover:translate-x-1"
+                />
+              </NavLink>
+
+              <button
+                type="button"
+                onClick={scrollToArena}
+                className="group ca-btn ca-btn-lg ca-btn-secondary"
+              >
+                <Swords
+                  size={17}
+                  aria-hidden="true"
+                  className="transition-transform duration-200 group-hover:rotate-12"
+                />
+                <span>Explore Battle/Arena</span>
+              </button>
+            </motion.div>
           </div>
-        </>
-      )}
+
+          {/* RIGHT: Signature Live-Style 1v1 Battle Preview (Demo) */}
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.65, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-6 w-full"
+          >
+            <div className="ca-float-slow">
+              <BattlePreviewDemo />
+            </div>
+          </motion.div>
+        </div>
+      </div>
     </section>
   );
 };

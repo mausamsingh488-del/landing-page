@@ -50,12 +50,13 @@ export default function Typewriter({
       {displayText}
 
       <motion.span
-  className=" text-black"
-  animate={{ opacity: [0, 1, 0] }}
-  transition={{ duration: 1, repeat: Infinity }}
->
-  _
-</motion.span>
+        aria-hidden="true"
+        style={{ color: "currentColor" }}
+        animate={{ opacity: [0, 1, 0] }}
+        transition={{ duration: 1, repeat: Infinity }}
+      >
+        _
+      </motion.span>
     </motion.span>
   );
 }

@@ -14,6 +14,17 @@ afterEach(() => {
 afterAll(() => server.close());
 
 /* ───────────────────────────── */
+/* 👁️ INTERSECTION OBSERVER MOCK */
+
+if (typeof window !== "undefined" && !window.IntersectionObserver) {
+  window.IntersectionObserver = class IntersectionObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
+/* ───────────────────────────── */
 /* 🎨 CANVAS MOCK (IMPORTANT FIX) */
 
 HTMLCanvasElement.prototype.getContext = function () {

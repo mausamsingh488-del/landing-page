@@ -67,7 +67,10 @@ const JoinTeam = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: "var(--ca-bg)", color: "var(--ca-text)" }}
+    >
 
       {/* Header */}
       <Header />
@@ -76,7 +79,14 @@ const JoinTeam = () => {
     CAREER NOTICE MARQUEE
 ===================================================== */}
 
-<div className="mt-2 bg-[#e8f1ff] border-b border-[#c9dcff] text-gray-800 py-2 overflow-hidden w-full relative">
+<div
+  className="mt-2 border-y py-2.5 overflow-hidden w-full relative text-sm"
+  style={{
+    backgroundColor: "var(--ca-primary-soft)",
+    borderColor: "var(--ca-border)",
+    color: "var(--ca-text-secondary)",
+  }}
+>
   
   <div className="flex w-max animate-marquee hover:[animation-play-state:paused]">
 
@@ -266,18 +276,25 @@ const JoinTeam = () => {
       <div className="flex-1 flex flex-col items-center px-6">
 
         {/* Title */}
-        <h1 className="text-4xl font-bold text-gray-800 mt-4 mb-12 text-center">
+        <h1
+          className="font-heading text-4xl font-bold mt-8 mb-8 text-center"
+          style={{ color: "var(--ca-text)" }}
+        >
           Careers at{" "}
           <NavLink
             to="/"
-            className="inline-block text-blue-600 transition-transform duration-300 ease-in-out hover:scale-110"
+            className="inline-block transition-transform duration-200 hover:scale-105"
+            style={{ color: "var(--ca-primary)" }}
           >
             7CodeArena
           </NavLink>
         </h1>
 
         {/* Section Title */}
-        <h2 className="text-2xl font-semibold text-gray-800 mb-8">
+        <h2
+          className="font-heading text-2xl font-semibold mb-8"
+          style={{ color: "var(--ca-text-secondary)" }}
+        >
           Job Openings
         </h2>
 

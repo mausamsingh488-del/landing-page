@@ -1,6 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Josefin+Sans:ital,wght@0,100..700;1,100..700&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet');
 @import "tailwindcss";
 @plugin "daisyui";
+@import "./styles/tokens.css";
 
 .login-page,
 .login-page * {
@@ -70,45 +70,55 @@
 }
 
 html[data-theme="dark"] .auth-page {
-  background: linear-gradient(90deg, #111827 0%, #1f2937 50%, #0f172a 100%) !important;
-  color: #f8fafc;
+  background: var(--ca-bg) !important;
+  color: var(--ca-text);
 }
 
 html[data-theme="dark"] .auth-page header {
-  background: linear-gradient(90deg, #111827 0%, #1f2937 50%, #0f172a 100%) !important;
-  border-color: #334155 !important;
+  background: var(--ca-header-bg) !important;
+  border-color: var(--ca-border) !important;
 }
 
 html[data-theme="dark"] .auth-page .login-notice-bar,
 html[data-theme="dark"] .auth-page .signup-notice-bar {
-  background: #fbeecb !important;
-  border-color: #f1d07c !important;
-  color: #422006 !important;
+  background: var(--ca-surface-elevated) !important;
+  border-color: var(--ca-border) !important;
+  color: var(--ca-text-secondary) !important;
+}
+
+html[data-theme="dark"] .auth-page .login-notice-bar strong,
+html[data-theme="dark"] .auth-page .signup-notice-bar strong {
+  color: var(--ca-cta) !important;
+}
+
+html[data-theme="dark"] .auth-page .login-notice-bar span,
+html[data-theme="dark"] .auth-page .signup-notice-bar span {
+  color: var(--ca-text-secondary) !important;
 }
 
 html[data-theme="dark"] .auth-page .login-card,
 html[data-theme="dark"] .auth-page .card {
-  background: linear-gradient(135deg, #1e293b 0%, #111827 100%) !important;
-  border-color: #475569 !important;
-  color: #f8fafc;
-  box-shadow: 0 20px 45px rgba(2, 6, 23, 0.45) !important;
+  background: var(--ca-surface) !important;
+  border-color: var(--ca-border) !important;
+  color: var(--ca-text);
+  box-shadow: var(--ca-shadow-lg) !important;
 }
 
 html[data-theme="dark"] .auth-page input {
-  background: #334155 !important;
-  border-color: #64748b !important;
-  color: #f8fafc !important;
+  background: var(--ca-bg-alt) !important;
+  border-color: var(--ca-border-strong) !important;
+  color: var(--ca-text) !important;
 }
 
 html[data-theme="dark"] .auth-page input::placeholder {
-  color: #cbd5e1 !important;
+  color: var(--ca-text-muted) !important;
 }
 
 html[data-theme="dark"] .auth-page select,
 html[data-theme="dark"] .auth-page select option {
-  background: #334155 !important;
-  border-color: #64748b !important;
-  color: #f8fafc !important;
+  background: var(--ca-bg-alt) !important;
+  border-color: var(--ca-border-strong) !important;
+  color: var(--ca-text) !important;
 }
 
 html[data-theme="dark"] .auth-page .text-gray-400,
@@ -140,12 +150,12 @@ html[data-theme="dark"] .auth-page .text-gray-800 {
 
 html[data-theme="dark"] .auth-page .auth-link,
 html[data-theme="dark"] .auth-page main a:not(.login-theme-icon) {
-  color: #67e8f9 !important;
+  color: #a5b4fc !important;
 }
 
 html[data-theme="dark"] .auth-page .auth-link:hover,
 html[data-theme="dark"] .auth-page main a:not(.login-theme-icon):hover {
-  color: #a5f3fc !important;
+  color: #c7d2fe !important;
 }
 
 html[data-theme="dark"] .auth-page .btn-ghost {
@@ -216,7 +226,7 @@ html[data-theme="dark"] .auth-page .bg-yellow-100 {
 }
 
 html[data-theme="dark"] .auth-page main a {
-  color: #67e8f9 !important;
+  color: #a5b4fc !important;
 }
 
 /* Cloudflare Turnstile: always visible in light and dark modes */
@@ -251,9 +261,8 @@ html[data-theme="dark"] .auth-page .turnstile-container {
   box-shadow: 0 0 0 1px rgba(100, 116, 139, 0.45);
 }
 
-html[data-theme="dark"] .auth-page .turnstile-container > div:not(.animate-shimmer),
-html[data-theme="dark"] .auth-page .turnstile-container iframe {
-  background-color: #ffffff;
+html[data-theme="dark"] .auth-page img[src*="github"] {
+  filter: invert(1) brightness(1.1);
 }
 
 html[data-theme="dark"] .login-footer {

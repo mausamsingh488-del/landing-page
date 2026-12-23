@@ -4,29 +4,23 @@ import Header2 from "./Header";
 import Footer2 from "./Footer";
 
 const Section = ({ title, children }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 30 }}
-    whileInView={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.4 }}
-    className="bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-800
-               hover:border-yellow-400 transition-all duration-300 transform hover:scale-105"
-  >
-    <h2 className="text-xl font-semibold mb-4 text-yellow-400">
+  <div className="ca-card ca-card-interactive p-6">
+    <h2 className="font-heading text-lg font-bold mb-4" style={{ color: "var(--ca-cta)" }}>
       {title}
     </h2>
 
-    <div className="text-gray-300 text-sm leading-relaxed space-y-3">
+    <div className="text-sm leading-relaxed space-y-3" style={{ color: "var(--ca-text-secondary)" }}>
       {children}
     </div>
-  </motion.div>
+  </div>
 );
 
 export default function CookiePolicyPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black text-white">
+    <div className="min-h-screen flex flex-col" style={{ backgroundColor: "var(--ca-bg)", color: "var(--ca-text)" }}>
 
       {/* ================= HEADER ================= */}
-      <div className="sticky top-0 z-50 bg-black border-b border-gray-800">
+      <div className="sticky top-0 z-50">
         <Header2 />
       </div>
 
@@ -34,8 +28,8 @@ export default function CookiePolicyPage() {
       <div className="p-6 md:p-12">
 
         {/* ================= HERO ================= */}
-        <div className="max-w-5xl mx-auto text-center mb-12 bg-gray-900 rounded-3xl p-8 border border-gray-800">
-          <h1 className="text-3xl md:text-5xl font-bold mb-4">
+        <div className="ca-card max-w-5xl mx-auto text-center mb-12 p-8">
+          <h1 className="font-heading text-3xl md:text-5xl font-bold mb-4" style={{ color: "var(--ca-text)" }}>
             7CodeArena Cookie Policy
           </h1>
           <p className="text-gray-400 max-w-2xl mx-auto">

@@ -360,24 +360,17 @@ export default function CoursePage() {
       <Header2 />
 
       <main
-        className="flex-grow py-10 transition-colors duration-500"
+        className="flex-grow py-10 transition-colors duration-300"
         style={{
-          background: isDark 
-          ? `radial-gradient(circle at 50% 5%, rgba(147, 51, 234, 0.15), transparent 45%),
-             radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.1), transparent 40%),
-             radial-gradient(circle at 90% 90%, rgba(59, 130, 246, 0.1), transparent 40%),
-             #0B1120`
-          : `radial-gradient(circle at 50% 5%, rgba(147, 51, 234, 0.08), transparent 45%),
-             radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.05), transparent 40%),
-             radial-gradient(circle at 90% 90%, rgba(59, 130, 246, 0.05), transparent 40%),
-             #f8fafc`
+          backgroundColor: "var(--ca-bg)",
+          color: "var(--ca-text)",
         }}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           {/* HEADER HERO */}
           <div className="text-center max-w-5xl mx-auto mb-12">
-            <h1 className={`text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight ${isDark ? "text-slate-50" : "text-[#0b174f]"}`}>
-              <span className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">Find &amp; Compare</span>{" "}
+            <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight" style={{ color: "var(--ca-text)" }}>
+              <span style={{ color: "var(--ca-primary)" }}>Find &amp; Compare</span>{" "}
               The Best Tech Courses
             </h1>
             <p className={`mt-3 text-sm sm:text-base transition-colors ${isDark ? "text-slate-300" : "text-slate-500"}`}>

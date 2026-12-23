@@ -1,67 +1,74 @@
-import React from "react";
-import { motion } from "framer-motion";
-import { Shield, Mail } from "lucide-react";
+import {
+  Shield,
+  Mail,
+  Target,
+  AlertTriangle,
+  Ban,
+  ScrollText,
+  Handshake,
+} from "lucide-react";
 import Header2 from "./Header";
 import Footer2 from "./Footer";
+import { ArenaCard, SectionHeader } from "../ui";
 
-const Section = ({ title, children }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    whileInView={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.3 }}
-    className="bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-800 hover:border-yellow-400 transition-all duration-300 transform hover:scale-105"
-  >
-    <h2 className="text-xl font-semibold mb-4 text-yellow-400">
-      {title}
+const Section = ({ icon: Icon, title, children }) => (
+  <ArenaCard className="p-6">
+    <h2
+      className="font-heading text-lg font-bold mb-4 inline-flex items-center gap-2.5"
+      style={{ color: "var(--ca-text)" }}
+    >
+      <span
+        className="flex h-8 w-8 items-center justify-center rounded-lg border shrink-0"
+        style={{
+          borderColor: "rgba(255, 181, 71, 0.4)",
+          backgroundColor: "rgba(255, 181, 71, 0.14)",
+          color: "var(--ca-cta)",
+        }}
+      >
+        <Icon size={16} aria-hidden="true" />
+      </span>
+      <span>{title}</span>
     </h2>
-
-    <div className="text-gray-300 text-sm leading-relaxed space-y-2">
+    <div
+      className="text-sm leading-relaxed space-y-2"
+      style={{ color: "var(--ca-text-secondary)" }}
+    >
       {children}
     </div>
-  </motion.div>
+  </ArenaCard>
 );
 
 export default function BugBountyPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black text-white">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: "var(--ca-bg)", color: "var(--ca-text)" }}
+    >
+      <Header2 />
 
-      {/* =====================================================
-          HEADER
-          ===================================================== */}
-      <div className="sticky top-0 z-[10000] bg-black border-b border-gray-800">
-        <Header2 />
-      </div>
-
-      {/* =====================================================
-          MAIN CONTENT
-          ===================================================== */}
-      <div className="relative">
-
-        {/* ================= MAIN PAGE CONTENT ================= */}
-        <div className="p-6 md:p-12">
-
-          {/* Hero */}
-          <div className="max-w-5xl mx-auto text-center mb-12 bg-gray-900 rounded-3xl p-8 border border-gray-800 shadow-lg">
-
-            <div className="flex justify-center mb-4">
-              <Shield className="text-yellow-400 w-12 h-12" />
-            </div>
-
-            <h1 className="text-3xl md:text-5xl font-bold mb-4">
-              7CodeArena Bug Bounty Program
-            </h1>
-
-            <p className="text-gray-300 max-w-2xl mx-auto">
-              Help us secure the platform. Report vulnerabilities responsibly
-              and earn rewards.
-            </p>
+      <main className="flex-grow py-16">
+        <div className="ca-container max-w-5xl">
+          <div className="flex justify-center mb-4">
+            <span
+              className="flex h-14 w-14 items-center justify-center rounded-2xl border"
+              style={{
+                borderColor: "rgba(255, 181, 71, 0.45)",
+                backgroundColor: "rgba(255, 181, 71, 0.14)",
+                color: "var(--ca-cta)",
+              }}
+            >
+              <Shield size={28} aria-hidden="true" />
+            </span>
           </div>
 
-          {/* Sections */}
-          <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-6">
+          <SectionHeader
+            eyebrow="Security Program"
+            title="7CodeArena Bug Bounty Program"
+            subtitle="Help us secure the platform. Report vulnerabilities responsibly and earn rewards."
+          />
 
-            {/* Eligibility */}
-            <Section title="🎯 Eligibility">
+          <div className="mt-12 grid md:grid-cols-2 gap-6">
+            <Section icon={Target} title="Eligibility">
               <ul className="list-disc ml-5 space-y-1">
                 <li>Arbitrary Code Execution</li>
                 <li>SQL Injection</li>
@@ -73,8 +80,7 @@ export default function BugBountyPage() {
               </ul>
             </Section>
 
-            {/* Known / Excluded Issues */}
-            <Section title="⚠️ Known / Excluded Issues">
+            <Section icon={AlertTriangle} title="Known / Excluded Issues">
               <ul className="list-disc ml-5 space-y-1">
                 <li>Self-XSS or user-controlled JS</li>
                 <li>Rich Text Editor JS execution</li>
@@ -90,8 +96,7 @@ export default function BugBountyPage() {
               </ul>
             </Section>
 
-            {/* Ineligible */}
-            <Section title="🚫 Ineligible Vulnerabilities">
+            <Section icon={Ban} title="Ineligible Vulnerabilities">
               <ul className="list-disc ml-5 space-y-1">
                 <li>Denial of Service (DoS/DDoS)</li>
                 <li>Social Engineering / Phishing</li>
@@ -102,8 +107,7 @@ export default function BugBountyPage() {
               </ul>
             </Section>
 
-            {/* Rules */}
-            <Section title="📜 Rules for Participation">
+            <Section icon={ScrollText} title="Rules for Participation">
               <ul className="list-disc ml-5 space-y-1">
                 <li>Do not access other users’ data</li>
                 <li>No destructive testing</li>
@@ -114,8 +118,7 @@ export default function BugBountyPage() {
               </ul>
             </Section>
 
-            {/* Commitment */}
-            <Section title="🤝 Our Commitment">
+            <Section icon={Handshake} title="Our Commitment">
               <ul className="list-disc ml-5 space-y-1">
                 <li>We respond quickly</li>
                 <li>We keep you updated</li>
@@ -123,42 +126,31 @@ export default function BugBountyPage() {
               </ul>
             </Section>
 
-            {/* Contact */}
-            <Section title="📩 Contact">
+            <Section icon={Mail} title="Contact">
               <p>Submit reports with:</p>
-
               <ul className="list-disc ml-5 space-y-1">
                 <li>Description</li>
                 <li>Steps to reproduce</li>
                 <li>Proof of Concept</li>
               </ul>
-
-              <div className="flex items-center gap-2 mt-3 text-yellow-400">
-                <Mail size={16} />
+              <a
+                href="mailto:support@7codearena.com"
+                className="inline-flex items-center gap-2 mt-3 font-medium hover:underline"
+                style={{ color: "var(--ca-cta)" }}
+              >
+                <Mail size={16} aria-hidden="true" />
                 support@7codearena.com
-              </div>
+              </a>
             </Section>
-
           </div>
 
-          {/* Last Modified */}
-          <div className="flex justify-end mt-8 text-gray-400 text-sm">
-            <span>
-              Last modified: {new Date().toLocaleDateString()}
-            </span>
-          </div>
-
+          <p className="text-right mt-8 text-xs" style={{ color: "var(--ca-text-muted)" }}>
+            Last modified: {new Date().toLocaleDateString()}
+          </p>
         </div>
+      </main>
 
-      </div>
-
-      {/* =====================================================
-          FOOTER
-          ===================================================== */}
-      <div className="relative z-[10000] bg-black border-t border-gray-800">
-        <Footer2 />
-      </div>
-
+      <Footer2 />
     </div>
   );
 }

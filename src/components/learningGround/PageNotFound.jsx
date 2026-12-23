@@ -1,34 +1,58 @@
-import React from "react";
 import Header2 from "./Header";
 import Footer2 from "./Footer";
 import { Link } from "react-router";
+import { ArrowLeft } from "lucide-react";
 
 export default function NotFound() {
   return (
-    <div className="flex flex-col">
-
-      {/* Header */}
+    <div
+      className="min-h-screen flex flex-col"
+      style={{
+        backgroundColor: "var(--ca-bg)",
+        color: "var(--ca-text)",
+      }}
+    >
       <Header2 />
 
-      {/* 404 Section */}
-      <section className="min-h-screen flex flex-col items-center justify-center text-center px-4 bg-gradient-to-br from-blue-50 via-white to-pink-50">
-        <h1 className="text-6xl font-bold text-gray-800">404</h1>
+      <main className="flex-grow flex flex-col items-center justify-center text-center px-6 py-24 ca-hero-grid">
+        <span
+          className="mb-4 rounded-full border px-3 py-1 font-code text-xs font-semibold uppercase tracking-widest"
+          style={{
+            borderColor: "var(--ca-border-strong)",
+            backgroundColor: "var(--ca-surface)",
+            color: "var(--ca-cta)",
+          }}
+        >
+          Error 404
+        </span>
 
-        <p className="text-xl mt-4 text-gray-600">Page Not Found</p>
+        <h1
+          className="font-heading text-6xl sm:text-7xl font-bold tracking-tight"
+          style={{ color: "var(--ca-text)" }}
+        >
+          404
+        </h1>
 
-        <p className="text-gray-500 mt-2">
-          Sorry, we can't find the page you're looking for...
+        <p
+          className="mt-4 font-heading text-xl font-semibold"
+          style={{ color: "var(--ca-text-secondary)" }}
+        >
+          Page Not Found
         </p>
 
-        <Link
-          to="/"
-          className="mt-6 px-6 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition"
+        <p
+          className="mt-2 max-w-md text-sm leading-relaxed"
+          style={{ color: "var(--ca-text-muted)" }}
         >
-          Go Back Home
-        </Link>
-      </section>
+          Sorry, we can&apos;t find the page you&apos;re looking for...
+        </p>
 
-      {/* Footer */}
+        <Link to="/" className="ca-btn ca-btn-md ca-btn-primary mt-8">
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Go Back Home</span>
+        </Link>
+      </main>
+
       <Footer2 />
     </div>
   );

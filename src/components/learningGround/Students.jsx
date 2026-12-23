@@ -26,12 +26,15 @@ const FAQItem = ({ q, a }) => (
 
 export default function StudentPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black text-white">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: "var(--ca-bg)", color: "var(--ca-text)" }}
+    >
 
       {/* =====================================================
           HEADER
           ===================================================== */}
-      <div className="sticky top-0 z-[100] bg-black border-b border-gray-800">
+      <div className="sticky top-0 z-[100]">
         <Header2 />
       </div>
 
@@ -396,7 +399,7 @@ export default function StudentPage() {
       {/* =====================================================
           FOOTER
           ===================================================== */}
-      <div className="bg-black border-t border-gray-800 relative z-[100]">
+      <div className="relative z-[100]">
         <Footer2 />
       </div>
 

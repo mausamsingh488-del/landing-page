@@ -27,15 +27,15 @@ describe("ExploreSection - Unit", () => {
 screen.getByText((_, node) => node.textContent === "Explore")
     expect(screen.getByText(/Ignite Your/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Explore is your tactical roadmap/i)
+      screen.getByText(/Track platform activity in Explore7/i)
     ).toBeInTheDocument();
   });
 
   it("renders CTA button", () => {
     render(<ExploreSection />);
 
-const link = screen.getByRole("link", { name: /let's explore →/i });
+const link = screen.getByRole("link", { name: /let's explore/i });
     expect(link).toHaveAttribute("href", "/explore7");
-    expect(screen.getByText(/Let's Explore/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Let's Explore/i).length).toBeGreaterThan(0);
   });
 });

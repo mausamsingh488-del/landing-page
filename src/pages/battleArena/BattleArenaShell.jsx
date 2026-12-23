@@ -209,9 +209,8 @@ export default function BattleArenaShell() {
     <div
       style={{
         ...styles.app,
-        // Adapt main wrapper background based on theme and focus mode
-        backgroundColor: isFocusMode ? "#000" : isDark ? "#0B1120" : "#F8FAFC",
-        color: isDark ? "#fff" : "#1e293b",
+        backgroundColor: isFocusMode ? "#000" : "var(--ca-bg)",
+        color: "var(--ca-text)",
       }}
     >
       {/* =================================================
@@ -230,9 +229,10 @@ export default function BattleArenaShell() {
             DESKTOP GAME + ADS LAYOUT
         ================================================== */}
         <div
+          className="w-full overflow-x-auto px-2"
           style={{
             ...styles.arenaLayout,
-            gridTemplateColumns: isFocusMode ? "980px" : "180px 980px 180px",
+            gridTemplateColumns: isFocusMode ? "minmax(0, 980px)" : "180px minmax(0, 980px) 180px",
           }}
         >
           {/* =================================================

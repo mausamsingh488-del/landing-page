@@ -22,7 +22,7 @@ describe("BattleSection - Unit", () => {
     );
 
     expect(screen.getByText(/Enter Into the/i)).toBeInTheDocument();
-    expect(screen.getByText(/BattleA/i)).toBeInTheDocument();
+    expect(screen.getByText("Battle/Arena")).toBeInTheDocument();
   });
 
   it("renders navigation link", () => {

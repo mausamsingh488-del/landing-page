@@ -1,24 +1,37 @@
-import Header2 from './Header';
-import Footer2 from './Footer';
+import Header2 from "./Header";
+import Footer2 from "./Footer";
+import { ArenaCard, UniverseBadge } from "../ui";
 
-// Reusable Certification Card Component
-const CertCard = ({ title, iconText }) => (
-  <div className="relative border border-gray-200 rounded-xl p-8 bg-white overflow-hidden group hover:shadow-md transition-shadow">
+const ACCENTS = ["coral", "amber", "lime", "teal", "sky", "indigo", "violet"];
+
+const CertCard = ({ title, iconText, accent = "indigo" }) => (
+  <ArenaCard className="relative p-7 overflow-hidden flex flex-col justify-between min-h-[180px]">
     <div className="relative z-10">
-      <div className="flex items-center gap-2 mb-10">
-        <h3 className="text-xl font-bold text-gray-800">{title}</h3>
-        <span className="text-gray-400 cursor-help">ⓘ</span>
+      <div className="flex items-center justify-between gap-2 mb-6">
+        <UniverseBadge accent={accent} dot>
+          Verified
+        </UniverseBadge>
+        <span className="text-sm cursor-help" style={{ color: "var(--ca-text-muted)" }}>
+          ⓘ
+        </span>
       </div>
-      <button className="border-2 border-gray-800 text-gray-800 font-bold py-2 px-6 rounded hover:bg-gray-50 transition-colors">
+      <h3 className="font-heading text-lg font-bold mb-6" style={{ color: "var(--ca-text)" }}>
+        {title}
+      </h3>
+      <button type="button" className="ca-btn ca-btn-sm ca-btn-secondary">
         Get Certified
       </button>
     </div>
-    
-    {/* Background Watermark Icon */}
-    <div className="absolute bottom-[-10px] right-4 opacity-10 select-none pointer-events-none">
-      <span className="text-8xl font-black italic text-gray-400">{iconText}</span>
+
+    <div
+      className="absolute -bottom-3 right-4 opacity-[0.07] select-none pointer-events-none"
+      aria-hidden="true"
+    >
+      <span className="font-heading text-7xl font-bold italic" style={{ color: "var(--ca-text)" }}>
+        {iconText}
+      </span>
     </div>
-  </div>
+  </ArenaCard>
 );
 
 const CertifyPage = () => {
@@ -46,58 +59,89 @@ const CertifyPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-white font-sans">
-        <Header2></Header2>
-      {/* 1. Header Tab */}
-      <div className="border-b border-gray-200 px-12 py-4">
-        <span className="text-sm font-semibold text-gray-500">Certification Tests</span>
-        <h1 className="text-3xl font-bold mt-2">Get Certified</h1>
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: "var(--ca-bg)", color: "var(--ca-text)" }}
+    >
+      <Header2 />
+
+      <div
+        className="border-b py-8"
+        style={{ backgroundColor: "var(--ca-bg-alt)", borderColor: "var(--ca-border)" }}
+      >
+        <div className="ca-container">
+          <span
+            className="font-code text-xs font-semibold uppercase tracking-widest"
+            style={{ color: "var(--ca-primary)" }}
+          >
+            Certification Tests
+          </span>
+          <h1 className="font-heading text-3xl sm:text-4xl font-bold mt-2" style={{ color: "var(--ca-text)" }}>
+            Get Certified
+          </h1>
+        </div>
       </div>
 
-      {/* 2. Hero Blue Banner */}
-      <section className="bg-[#0e4890] text-white py-12 px-12 grid grid-cols-1 md:grid-cols-3 gap-8">
-        <div>
-          <h2 className="text-xl font-bold mb-4">Stand out from the crowd</h2>
-          <p className="text-sm text-blue-100 leading-relaxed">
-            Get certified in technical skills by taking the HackerRank Certification Test
-          </p>
-        </div>
-        <div>
-          <h2 className="text-xl font-bold mb-4">Standardised Assessment</h2>
-          <p className="text-sm text-blue-100 leading-relaxed">
-            Assessments are organised around specific skills and are carefully curated based on years of recruiting data from 2000+ companies
-          </p>
-        </div>
-        <div>
-          <h2 className="text-xl font-bold mb-4">Enrich your profile</h2>
-          <p className="text-sm text-blue-100 leading-relaxed">
-            Upon successfully clearing an assessment, you can promote yourself using the HackerRank certificate to peers and employers
-          </p>
+      {/* Hero Banner */}
+      <section
+        className="border-b py-12"
+        style={{ backgroundColor: "var(--ca-surface)", borderColor: "var(--ca-border)" }}
+      >
+        <div className="ca-container grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div>
+            <h2 className="font-heading text-lg font-bold mb-2" style={{ color: "var(--ca-text)" }}>
+              Stand out from the crowd
+            </h2>
+            <p className="text-sm leading-relaxed" style={{ color: "var(--ca-text-muted)" }}>
+              Get certified in technical skills by taking the HackerRank Certification Test
+            </p>
+          </div>
+          <div>
+            <h2 className="font-heading text-lg font-bold mb-2" style={{ color: "var(--ca-text)" }}>
+              Standardised Assessment
+            </h2>
+            <p className="text-sm leading-relaxed" style={{ color: "var(--ca-text-muted)" }}>
+              Assessments are organised around specific skills and are carefully curated based on years of recruiting data from 2000+ companies
+            </p>
+          </div>
+          <div>
+            <h2 className="font-heading text-lg font-bold mb-2" style={{ color: "var(--ca-text)" }}>
+              Enrich your profile
+            </h2>
+            <p className="text-sm leading-relaxed" style={{ color: "var(--ca-text-muted)" }}>
+              Upon successfully clearing an assessment, you can promote yourself using the HackerRank certificate to peers and employers
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* 3. Role Certifications Section */}
-      <main className="px-12 py-10 bg-gray-50">
-        <div className="mb-12">
-          <h2 className="text-xl font-bold mb-8">Get Your Roles Certified</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {roleCerts.map((cert, i) => (
-              <CertCard key={i} title={cert.title} iconText={cert.iconText} />
-            ))}
-          </div>
-        </div>
+      <main className="flex-grow py-12">
+        <div className="ca-container space-y-14">
+          <section>
+            <h2 className="font-heading text-2xl font-bold mb-6" style={{ color: "var(--ca-text)" }}>
+              Get Your Roles Certified
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {roleCerts.map((cert, i) => (
+                <CertCard key={i} title={cert.title} iconText={cert.iconText} accent={ACCENTS[i % ACCENTS.length]} />
+              ))}
+            </div>
+          </section>
 
-        {/* 4. Skill Certifications Section */}
-        <div>
-          <h2 className="text-xl font-bold mb-8">Get Your Skills Certified</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {skillCerts.map((cert, i) => (
-              <CertCard key={i} title={cert.title} iconText={cert.iconText} />
-            ))}
-          </div>
+          <section>
+            <h2 className="font-heading text-2xl font-bold mb-6" style={{ color: "var(--ca-text)" }}>
+              Get Your Skills Certified
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {skillCerts.map((cert, i) => (
+                <CertCard key={i} title={cert.title} iconText={cert.iconText} accent={ACCENTS[i % ACCENTS.length]} />
+              ))}
+            </div>
+          </section>
         </div>
       </main>
-      <Footer2></Footer2>
+
+      <Footer2 />
     </div>
   );
 };

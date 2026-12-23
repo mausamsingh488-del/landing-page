@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/webp" href="/7CodeArenaLogo.webp" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
+
     <title>7CodeArena | PvP Coding Battles & Developer Roadmap</title>
     <meta name="title" content="7CodeArena | PvP Coding Battles & Developer Roadmap" />
     <meta name="description" content="Master coding through real-time PvP battles. Explore the 7-Universe roadmap, solve challenges, and bridge the gap to your professional IT career." />
@@ -22,10 +22,32 @@
     <meta property="twitter:description" content="Compete, Rank Up, and Get Hired. Join the 7-Universe today." />
     <meta property="twitter:image" content="https://7codearena.com/7CodeArenaLogo.webp" />
     <meta name="twitter:site" content="@7CodeArena" />
-<meta name="twitter:creator" content="@7CodeArena" />
+    <meta name="twitter:creator" content="@7CodeArena" />
 
     <link rel="canonical" href="https://7codearena.com/" />
-    
+
+    <!-- Design System Fonts: Space Grotesk, Inter, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Prevent theme flash: default to deep ink navy dark theme -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("login-theme");
+          var theme = saved === "light" || saved === "dark" ? saved : "dark";
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
+
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2389725729735083"
      crossorigin="anonymous"></script>
   </head>
