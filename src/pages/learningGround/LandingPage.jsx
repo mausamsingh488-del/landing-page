@@ -1,15 +1,10 @@
 import { useNavigate } from "react-router";
 import { useSelector } from "react-redux";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 
 import Header from "../../components/learningGround/landing/LandingHeader";
 import HeroSection from "../../components/learningGround/landing/HeroSection";
-import {
-  BattlePreviewDemo,
-  SectionHeader,
-  UniverseOrbitalRoadmap,
-} from "../../components/ui";
+import { UniverseOrbitalRoadmap } from "../../components/ui";
 import ExploreSection from "../../components/learningGround/landing/ExploreSection";
 import BattleSection from "../../components/learningGround/landing/BattleSection";
 import StateAnalyticsSection from "../../components/learningGround/landing/StateAnalyticsSection";
@@ -65,31 +60,6 @@ function LandingPage() {
 
       <main className="flex-grow">
         <HeroSection />
-
-        {/* Signature Live-Style 1v1 Battle Arena Demo Preview Band */}
-        <section
-          className="relative py-14 sm:py-20"
-          style={{ backgroundColor: "var(--ca-bg-alt)" }}
-        >
-          <div className="ca-container">
-            <SectionHeader
-              eyebrow="Live-Style Match Preview"
-              title="Head-to-Head Coding Arena"
-              subtitle="See how real-time 1v1 coding duels play out with dual editors, live countdowns, and automated test-case progress."
-            />
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-              className="mx-auto mt-10 max-w-4xl ca-float-slow"
-            >
-              <BattlePreviewDemo />
-            </motion.div>
-          </div>
-        </section>
-
         <UniverseOrbitalRoadmap />
         <ExploreSection />
         <BattleSection />
